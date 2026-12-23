@@ -3,7 +3,7 @@
 Ce livret t'accompagne pas à pas pour transformer un **Raspberry Pi** en télécommande universelle du salon :
 
 - 🔌 **allumer et éteindre l'ampli** (et d'autres prises) depuis ton téléphone, ton PC ou le terminal ;
-- 🔊 **régler le volume** de l'ampli ou du PC ;
+- 🔊 **régler le volume** du PC (ou de l'ampli, s'il a une télécommande) ;
 - 📺 **empêcher la télé de se mettre en veille** toute seule ;
 - 📊 un **VU-mètre** qui danse sur la musique, sur le téléphone et sur un bandeau LED ;
 - 🔔 un **bandeau de notifications** : un message envoyé depuis le téléphone s'affiche sur le PC, et inversement ;
@@ -13,7 +13,7 @@ Tout le code est fourni et commenté en français. Tu n'as pas besoin de savoir 
 
 ## Comment lire ce livret
 
-Chaque chapitre se termine par **un résultat visible** : une prise qui s'allume, un bouton qui marche, une LED qui clignote. Fais-les dans l'ordre, ils s'appuient les uns sur les autres. Tu n'es pas obligé de tout faire : les chapitres 3 (infrarouge) et 8 (bandeau LED) sont optionnels.
+Chaque chapitre se termine par **un résultat visible** : une prise qui s'allume, un bouton qui marche, une LED qui clignote. Fais-les dans l'ordre, ils s'appuient les uns sur les autres. Tu n'es pas obligé de tout faire : les chapitres 4 (HDMI-CEC) et 8 (bandeau LED) sont optionnels.
 
 Tu croiseras ces encadrés :
 
@@ -46,7 +46,7 @@ Avant chaque commande, regarde bien **où** tu dois la taper. En cas de doute, r
 
 ## Le matériel
 
-### L'essentiel (chapitres 1, 2, 4 à 7, 9)
+### L'essentiel (chapitres 1 à 3, 5 à 7, 9)
 
 | Matériel | Pourquoi |
 |---|---|
@@ -54,16 +54,16 @@ Avant chaque commande, regarde bien **où** tu dois la taper. En cas de doute, r
 | Alimentation officielle du Pi | une alim faiblarde = plantages bizarres |
 | Carte microSD 32 Go | le « disque dur » du Pi |
 | Boîtier avec ventilateur | il va tourner jour et nuit |
-| Câble HDMI adapté au Pi (micro-HDMI) | pour parler à la télé en HDMI-CEC |
 | Une ou plusieurs prises connectées **Shelly** (Plug S Gen3 ou équivalent) | se pilotent en local, sans passer par Internet |
+| Module récepteur infrarouge 38 kHz (TSOP38238 ou VS1838B) | pour apprendre les touches de la télécommande de la télé |
+| Module émetteur infrarouge **avec transistor** (ou LED IR 940 nm + transistor 2N2222 + résistances) | pour « appuyer » sur les touches de la télé à ta place |
+| Quelques fils Dupont femelle-femelle | pour brancher sans soudure |
 
-### Pour l'infrarouge (chapitre 3, optionnel)
+### Pour le plan B HDMI-CEC (chapitre 4, optionnel)
 
 | Matériel | Pourquoi |
 |---|---|
-| Module récepteur infrarouge 38 kHz (TSOP38238 ou VS1838B) | pour apprendre les codes de la télécommande |
-| Module émetteur infrarouge **avec transistor** (ou LED IR 940 nm + transistor 2N2222 + résistances) | pour envoyer les codes à l'ampli |
-| Quelques fils Dupont femelle-femelle | pour brancher sans soudure |
+| Câble micro-HDMI vers HDMI | pour parler à la télé par le câble |
 
 ### Pour le bandeau LED (chapitre 8, optionnel)
 

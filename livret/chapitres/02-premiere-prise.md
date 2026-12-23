@@ -1,6 +1,6 @@
 # Chapitre 2 — Premier succès : une prise connectée
 
-**Objectif :** allumer et éteindre une prise depuis le terminal. Si ton ampli a un gros interrupteur mécanique (il se rallume tout seul quand le courant revient), c'est déjà la solution pour l'allumer !
+**Objectif :** allumer et éteindre une prise depuis le terminal. C'est elle qui allumera l'ampli !
 
 ## 2.1 Installer la prise Shelly
 
@@ -47,9 +47,19 @@ Dans la réponse, `"output":true` veut dire allumée. Tu verras aussi la puissan
 
 ## 2.3 L'ampli se rallume-t-il tout seul ?
 
+Beaucoup d'amplis hi-fi, surtout les modèles artisanaux ou anciens, n'ont **pas de télécommande** : juste un vrai interrupteur et un bouton de volume. C'est parfait pour nous : on laisse l'interrupteur sur **marche** pour toujours, et c'est la prise qui donne ou coupe le courant.
+
 Branche l'ampli sur la prise, allume-le normalement, puis éteins la **prise**, attends 5 secondes, et rallume-la.
 
-- **L'ampli se rallume** : parfait, la prise suffira pour l'allumer et l'éteindre. Tu pourras sauter le chapitre 3, sauf si tu veux aussi régler son volume.
-- **L'ampli reste en veille** (petite LED rouge) : il faudra l'infrarouge pour l'allumer (chapitre 3). La prise reste utile pour couper complètement la nuit.
+- **L'ampli se rallume** : gagné, la prise suffit pour l'allumer et l'éteindre.
+- **L'ampli reste en veille** (petite LED rouge) : son interrupteur est électronique. Il faudra apprendre la touche Marche de sa télécommande, comme pour la télé au chapitre 3 (fichier `power.txt`).
+
+::: astuce
+**Le volume :** si l'ampli n'a pas de télécommande, règle son bouton une fois pour toutes à un niveau confortable (le PC à fond ne doit pas faire trembler les murs). Ensuite, c'est le **volume du PC** que tu changeras depuis le téléphone : dans la configuration, ce sera `volume = "aucun"`.
+:::
+
+::: astuce
+**Pas de « boum » dans les enceintes :** un ampli doit s'allumer **en dernier** et s'éteindre **en premier**. Ici, le PC reste allumé et c'est la prise de l'ampli qu'on manipule : l'ordre est respecté tout seul.
+:::
 
 **✅ Résultat du chapitre :** tu allumes une prise depuis le terminal. Ta première action réelle sur le salon !

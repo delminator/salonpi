@@ -47,8 +47,9 @@ Le fichier est commenté ligne par ligne. Les points importants :
    et colle-le à la place de `change-moi`.
 
 2. **Les prises** : pour chaque prise Shelly, mets `type = "shelly"` et son adresse IP.
-3. **L'ampli** : `alimentation = "prise:ampli"` si la prise suffit (chapitre 2), ou `"ir"` (chapitre 3).
-4. **Le PC** : l'adresse de ton PC (chapitre 7), par exemple `http://mon-pc.local:8790`.
+3. **L'ampli** : `alimentation = "prise:ampli"` (chapitre 2), et `volume = "aucun"` s'il n'a pas de télécommande : les boutons − / + régleront alors le volume du PC.
+4. **La télé** : `mode = "ir"` et `anti_veille_minutes = 60` (chapitre 3).
+5. **Le PC** : l'adresse de ton PC (chapitre 7), par exemple `http://mon-pc.local:8790`.
 
 ::: astuce
 Ce format s'appelle **TOML**. Les `[sections]` regroupent les réglages, et `[[prises]]` (double crochet) veut dire « un élément de plus dans la liste des prises » : copie le bloc pour ajouter une prise.

@@ -3,8 +3,8 @@
 Turn a **Raspberry Pi** into a universal living-room remote, controlled from your **phone**, your **GNOME desktop** and the **terminal**, with no cloud and no account.
 
 - 🔌 switch the amplifier and smart plugs (Shelly, local API) on and off
-- 🔊 amplifier volume (infrared) or PC volume (PipeWire)
-- 📺 keep the TV awake (HDMI-CEC)
+- 🔊 PC volume (PipeWire), or amplifier volume if it has an IR remote
+- 📺 keep the TV awake by replaying a harmless remote key (infrared; HDMI-CEC as a fallback)
 - 📊 a live **VU meter**, measured on the PC and shown on the phone and on an LED strip (WS2812B)
 - 🔔 notifications shared between phone, GNOME and the LED strip
 
@@ -36,8 +36,8 @@ python3 server/salonpi.py --simulation
 ```
  phone (web app) ─┐
  GNOME extension ─┼── HTTP + token ──►  Raspberry Pi: salonpi  ──► Shelly plugs (HTTP)
- salon (CLI) ─────┘     ◄── SSE ────          │                ──► amplifier (infrared)
-                                              │                ──► TV (HDMI-CEC)
+ salon (CLI) ─────┘     ◄── SSE ────          │                ──► TV (infrared)       
+                                              │                ──► TV (HDMI-CEC, opt.)
  PC Fedora: salonpi-pc ── UDP VU levels ──►   │                ──► LED strip (SPI)
             (wpctl/parec) ◄── HTTP volume ────┘
 ```

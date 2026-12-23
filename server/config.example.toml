@@ -15,15 +15,21 @@ nom = "Ampli"
 # Comment allumer/éteindre l'ampli :
 #   "simulation" = rien de réel, pour tester
 #   "prise:ampli" = via la prise connectée qui s'appelle "ampli" (voir [[prises]])
-#   "ir"          = via l'infrarouge (codes appris au chapitre 3)
+#   "ir"          = via l'infrarouge, si l'ampli a une télécommande (chapitre 3)
+# Un ampli sans télécommande (interrupteur mécanique laissé sur "marche") : "prise:ampli".
 alimentation = "simulation"
-# Volume de l'ampli : "simulation", "ir" ou "aucun" (on règle alors le volume du PC)
+# Volume de l'ampli : "simulation", "ir" ou "aucun".
+# "aucun" = l'ampli n'a pas de télécommande : les boutons − / + règlent le volume du PC.
 volume = "simulation"
 
 # Fichiers de codes infrarouges appris avec  ir-ctl --receive  (chapitre 3)
 [ir]
 peripherique = "/dev/lirc0"
-dossier_codes = "ir-codes"     # contient power.txt, vol_plus.txt, vol_moins.txt
+# Le dossier contient un fichier .txt par touche apprise :
+#   télé  : tele_reveil.txt (obligatoire pour l'anti-veille), tele_power.txt,
+#           et si la télécommande a des touches séparées : tele_allumer.txt, tele_eteindre.txt
+#   ampli : power.txt, vol_plus.txt, vol_moins.txt (seulement si l'ampli a une télécommande)
+dossier_codes = "ir-codes"
 
 # --- Les prises connectées ---------------------------------------------------
 # Une section [[prises]] par prise. type = "simulation" ou "shelly".
@@ -39,9 +45,10 @@ nom = "Lampe"
 type = "simulation"
 adresse = "192.168.1.51"
 
-# --- La télé (HDMI-CEC) -------------------------------------------------------
+# --- La télé -----------------------------------------------------------------
 [tele]
-mode = "simulation"            # "simulation" ou "cec"
+# "simulation", "ir" (infrarouge, chapitre 3 — le plus fiable) ou "cec" (HDMI-CEC, chapitre 4)
+mode = "simulation"
 peripherique = "/dev/cec0"
 # Toutes les combien de minutes on "réveille" la télé pour éviter la veille (0 = jamais)
 anti_veille_minutes = 0

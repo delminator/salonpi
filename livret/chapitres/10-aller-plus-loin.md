@@ -12,8 +12,7 @@ Tu as maintenant un salon connecté qui ne dépend d'aucun cloud. Quelques idée
 
 - **Afficher le titre de la musique** : sur le PC, `playerctl metadata title` donne le morceau en cours. Ajoute-le dans l'agent et affiche-le sur le téléphone.
 - **Plus de commandes télé** : `cec-ctl --help-all` liste tout ce que le CEC sait faire (changer d'entrée, régler le volume de la télé…).
-- **Anti-veille costaud** : si ta télé ignore la demande d'état, essaie d'envoyer une touche inoffensive, par exemple :
-  `cec-ctl -d /dev/cec0 --to 0 --user-control-pressed ui-cmd=f5 --user-control-released`.
+- **Plus de touches télé** : apprends d'autres touches (`ir-ctl --receive=…`) et ajoute un bouton « Netflix » ou « changer d'entrée » dans `web/app.js`.
 
 ## Idées ambitieuses
 

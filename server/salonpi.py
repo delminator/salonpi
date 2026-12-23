@@ -82,6 +82,9 @@ class Infrarouge:
         self.dossier = ICI / conf.get("dossier_codes", "ir-codes")
         self.simulation = simulation
 
+    def existe(self, nom_code):
+        return (self.dossier / f"{nom_code}.txt").exists()
+
     def envoyer(self, nom_code):
         fichier = self.dossier / f"{nom_code}.txt"
         if self.simulation:
@@ -94,14 +97,15 @@ class Infrarouge:
 
 
 class Tele:
-    """La télé via HDMI-CEC (commande cec-ctl du paquet v4l-utils)."""
+    """La télé, en infrarouge (ir-ctl) ou en HDMI-CEC (cec-ctl, paquet v4l-utils)."""
 
-    def __init__(self, conf):
-        self.mode = conf.get("mode", "simulation")
+    def __init__(self, conf, ir):
+        self.mode = conf.get("mode", "simulation")   # "simulation", "ir" ou "cec"
         self.peripherique = conf.get("peripherique", "/dev/cec0")
         self.minutes = float(conf.get("anti_veille_minutes", 0))
         self.anti_veille = self.minutes > 0
         self.dernier_reveil = None
+        self.ir = ir
 
     def _cec(self, *args):
         if self.mode != "cec":
@@ -110,17 +114,33 @@ class Tele:
         subprocess.run(["cec-ctl", "-d", self.peripherique, "--playback", *args],
                        check=True, timeout=10, capture_output=True)
 
+    def _ir(self, *noms):
+        # Envoie le premier code qui existe : par exemple "tele_allumer" si la
+        # télécommande a une touche dédiée, sinon "tele_power" (qui bascule).
+        for nom in noms:
+            if self.ir.existe(nom):
+                return self.ir.envoyer(nom)
+        return self.ir.envoyer(noms[-1])
+
     def allumer(self):
+        if self.mode == "ir":
+            return self._ir("tele_allumer", "tele_power")
         self._cec("--to", "0", "--image-view-on")
 
     def eteindre(self):
+        if self.mode == "ir":
+            return self._ir("tele_eteindre", "tele_power")
         self._cec("--to", "0", "--standby")
 
     def reveiller(self):
-        # Demande discrète à la télé : "quel est ton état ?".
-        # Sur beaucoup de télés, ça suffit à repousser la mise en veille
-        # sans changer d'entrée HDMI. Voir le chapitre 4 si ce n'est pas le cas.
-        self._cec("--to", "0", "--give-device-power-status")
+        if self.mode == "ir":
+            # Une touche sans effet visible (voir le chapitre 3) : la télé croit
+            # qu'on s'en sert, et son minuteur de mise en veille repart de zéro.
+            self.ir.envoyer("tele_reveil")
+        else:
+            # En CEC : demande discrète "quel est ton état ?". Sur certaines
+            # télés, ça suffit à repousser la mise en veille (chapitre 4).
+            self._cec("--to", "0", "--give-device-power-status")
         self.dernier_reveil = time.strftime("%H:%M")
 
     def boucle_anti_veille(self):
@@ -195,9 +215,10 @@ class Salon:
         self.ampli_allume = False
         self.ampli_volume = 30           # volume simulé (0–100)
         self.prises = {p["id"]: Prise(p) for p in conf.get("prises", [])}
-        self.ir = Infrarouge(conf.get("ir", {}), simulation or self.ampli.get("alimentation") != "ir"
-                             and self.ampli.get("volume") != "ir")
-        self.tele = Tele(conf.get("tele", {}))
+        ir_utile = "ir" in (self.ampli.get("alimentation"), self.ampli.get("volume"),
+                            conf.get("tele", {}).get("mode"))
+        self.ir = Infrarouge(conf.get("ir", {}), simulation or not ir_utile)
+        self.tele = Tele(conf.get("tele", {}), self.ir)
         self.leds = Leds(conf.get("leds", {}))
         self.pc_url = conf.get("pc", {}).get("url", "").rstrip("/")
         self.vu = (0.0, 0.0)
