@@ -20,6 +20,7 @@ import array
 import json
 import math
 import re
+import signal
 import socket
 import subprocess
 import sys
@@ -252,21 +253,41 @@ def main():
 
     threading.Thread(target=mesurer_vu, args=(envoyer,), daemon=True).start()
 
-    # Les téléchargements Steam → barre de chargement sur le bandeau du Pi.
-    def progression_steam(nom, progression):
-        corps = json.dumps({"progression": progression if nom else False,
-                            "couleur": "#1b9cff"}).encode()
-        req = urllib.request.Request(f"http://{args.pi}:{args.port_pi}/api/leds", data=corps,
+    def envoyer_leds(donnees):
+        req = urllib.request.Request(f"http://{args.pi}:{args.port_pi}/api/leds",
+                                     data=json.dumps(donnees).encode(),
                                      headers={"Content-Type": "application/json",
                                               "X-Jeton": args.jeton})
         try:
             urllib.request.urlopen(req, timeout=3).close()
+            return True
         except OSError:
-            pass
+            return False
+
+    # Le PC démarre : la barre de chargement se remplit sur le bandeau.
+    # Au démarrage, le réseau n'est pas toujours prêt : on réessaie pendant une minute.
+    def annoncer_demarrage():
+        for _ in range(30):
+            if envoyer_leds({"effet": "demarrage"}):
+                return
+            time.sleep(2)
+
+    threading.Thread(target=annoncer_demarrage, daemon=True).start()
+
+    # Les téléchargements Steam → barre de chargement sur le bandeau du Pi.
+    def progression_steam(nom, progression):
+        envoyer_leds({"progression": progression if nom else False, "couleur": "#1b9cff"})
 
     threading.Thread(target=suivre_steam, args=(progression_steam,), daemon=True).start()
     serveur = ThreadingHTTPServer(("0.0.0.0", args.port), creer_gestionnaire(args.jeton))
     print(f"salonpi-pc {VERSION} : volume sur le port {args.port}, VU-mètre → {args.pi}:{args.port_vu}")
+    # Le PC s'éteint (systemd arrête l'agent avec le signal SIGTERM) :
+    # la barre se vide sur le bandeau, puis on quitte.
+    def au_revoir(*_):
+        envoyer_leds({"effet": "extinction"})
+        raise KeyboardInterrupt
+
+    signal.signal(signal.SIGTERM, au_revoir)
     try:
         serveur.serve_forever()
     except KeyboardInterrupt:

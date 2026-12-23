@@ -98,6 +98,25 @@ Lance la mise à jour d'un jeu dans Steam.
 Une barre progresse dans le terminal, avec le nom du jeu et le pourcentage. Steam n'écrit pas la progression à chaque seconde : la barre avance par à-coups, c'est normal.
 :::
 
+Elle joue aussi quand **tu allumes le PC** (en fait : quand tu ouvres ta session, car c'est là que l'agent démarre), et elle se **vide** quand tu l'éteins.
+
+### Choisir les couleurs
+
+Chaque LED du bandeau peut prendre n'importe quelle couleur, indépendamment des autres. Dans `config.toml` :
+
+```
+[leds]
+barre = "arc-en-ciel"
+```
+
+- `"unie"` : une seule couleur (bleu pour Steam) ;
+- `"arc-en-ciel"` : toutes les couleurs, qui défilent doucement le long de la barre ;
+- `["#00ffcc", "#0066ff", "#cc00ff"]` : un **dégradé** entre tes couleurs, de gauche à droite. Mets-en autant que tu veux.
+
+::: astuce
+Pour trouver le code d'une couleur (`#ff8800`…), cherche « color picker » dans ton navigateur : il affiche le code de la couleur que tu choisis.
+:::
+
 Tu peux aussi piloter la barre toi-même, pour n'importe quoi d'autre (une sauvegarde, un rendu vidéo…) :
 
 ::: commande
@@ -113,7 +132,7 @@ curl -H "X-Jeton: TON-JETON" -d '{"progression": 0.5}' http://salonpi.local:8780
 Quand un copain se connecte, ou lance un jeu, salonpi :
 
 1. envoie une **notification** au téléphone et à GNOME (« Copain joue à … — on y va ? ») ;
-2. fait partir **deux comètes** des bords du bandeau, qui se croisent au centre, dans la couleur du service (bleu Steam, violet Discord) ;
+2. fait partir **deux comètes** des bords du bandeau : à gauche dans la couleur du service (bleu Steam, violet Discord), à droite dans **la couleur du copain**. Elles se croisent, puis tout le bandeau s'allume en dégradé de l'une à l'autre ;
 3. laisse un **petit témoin** qui respire au bout du bandeau tant que le copain est en ligne.
 
 ### Steam
@@ -156,6 +175,7 @@ intervalle_secondes = 60
 nom = "Copain"
 steam_id = "76561190000000000"
 discord_id = "123456789012345678"
+couleur = "#ff8800"     # sa couleur à lui (facultatif)
 ```
 
 Copie le bloc `[[presence.copains]]` pour chaque copain. Puis `sudo systemctl restart salonpi`.

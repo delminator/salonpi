@@ -63,6 +63,9 @@ url = "http://mon-pc.local:8790"
 mode = "simulation"            # "simulation", "spi" ou "aucun"
 nombre = 60                    # nombre de LED du bandeau
 luminosite = 0.3               # 0.0 à 1.0 — reste bas : 60 LED à fond = beaucoup de courant
+# Couleurs de la barre de chargement : "unie", "arc-en-ciel",
+# ou un dégradé de gauche à droite, par exemple ["#00ffcc", "#0066ff", "#cc00ff"]
+barre = "unie"
 
 # --- Les copains en ligne (Steam / Discord) — chapitre 8 -------------------------
 # Quand un copain se connecte ou lance un jeu : notification (téléphone, GNOME)
@@ -78,4 +81,5 @@ couleur_discord = "#5865f2"
 [[presence.copains]]
 nom = "Copain"
 steam_id = ""                  # SteamID64 : 17 chiffres, commence par 7656119…
+couleur = "#ff8800"            # sa couleur à lui sur le bandeau (facultatif)
 discord_id = ""                # identifiant Discord (mode développeur → clic droit → Copier l'identifiant)

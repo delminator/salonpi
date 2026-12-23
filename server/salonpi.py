@@ -14,6 +14,7 @@ Lancer pour de vrai (lit config.toml à côté du script) :
     python3 salonpi.py
 """
 import argparse
+import colorsys
 import math
 import json
 import os
@@ -176,9 +177,10 @@ class Leds:
     QUOI afficher, par ordre de priorité :
       1. un flash de notification ;
       2. l'animation « un copain arrive » (Steam / Discord) ;
-      3. le VU-mètre, si de la musique joue sur le PC ;
-      4. la barre de chargement (un téléchargement Steam sur le PC, par exemple) ;
-      5. sinon : bandeau éteint, sauf de petits témoins pour les copains en ligne.
+      3. la barre qui se remplit au démarrage (du Pi ou du PC) ou se vide à l'extinction du PC ;
+      4. le VU-mètre, si du son sort du PC ;
+      5. la barre de chargement (un téléchargement Steam sur le PC, par exemple) ;
+      6. sinon : bandeau éteint, sauf de petits témoins pour les copains en ligne.
     En simulation, rien n'est allumé mais tout est calculé (pratique pour tester).
     """
 
@@ -195,6 +197,12 @@ class Leds:
         self.vu_recu = 0.0
         self.progression = None      # None, ou (valeur 0–1 ou None si inconnue, couleur, reçue à)
         self.temoins = []            # couleurs des copains en ligne
+        # Couleurs de la barre de chargement :
+        #   "unie"        = la couleur envoyée (bleu Steam pour les téléchargements)
+        #   "arc-en-ciel" = toutes les couleurs, qui défilent doucement
+        #   ["#ff0000", "#0000ff", …] = un dégradé entre ces couleurs, de gauche à droite
+        barre = conf.get("barre", "unie")
+        self.barre = [hex_vers_rgb(c) for c in barre] if isinstance(barre, list) else barre
         self.image = [(0, 0, 0)] * self.nombre
         if self.mode == "spi":
             try:
@@ -208,13 +216,16 @@ class Leds:
                 self.mode = "simulation"
         # Au démarrage : une barre de chargement qui se remplit en 2 secondes.
         self.demarrage = time.time()
+        self.extinction = 0.0
 
     # --- ce que le reste du programme appelle --------------------------------
     def notifier(self, couleur, secondes=2.0):
         self.flash = (couleur, time.time(), secondes)
 
-    def copain_arrive(self, couleur):
-        self.arrivee = (couleur, time.time())
+    def copain_arrive(self, couleur, couleur_copain=None):
+        """couleur = celle du service (Steam, Discord) ; couleur_copain = celle
+        choisie pour ce copain dans config.toml, s'il en a une."""
+        self.arrivee = (couleur, couleur_copain or couleur, time.time())
 
     def afficher_vu(self, gauche, droite):
         self.vu, self.vu_recu = (gauche, droite), time.time()
@@ -228,24 +239,40 @@ class Leds:
             self.progression = (valeur, couleur, time.time())
 
     # --- les effets -------------------------------------------------------------
+    def _couleur_barre(self, i, couleur, t):
+        """La couleur de la LED n° i dans la barre de chargement."""
+        n = self.nombre
+        if self.barre == "arc-en-ciel":
+            teinte = (i / n + t * 0.05) % 1.0          # défile doucement
+            return tuple(int(v * 255) for v in colorsys.hsv_to_rgb(teinte, 1.0, 1.0))
+        if isinstance(self.barre, list) and self.barre:
+            if len(self.barre) == 1:
+                return self.barre[0]
+            position = i / max(n - 1, 1) * (len(self.barre) - 1)
+            k = min(int(position), len(self.barre) - 2)
+            return melanger(self.barre[k], self.barre[k + 1], position - k)
+        return couleur
+
     def _barre(self, valeur, couleur, t):
         """La barre de chargement : elle se remplit de gauche à droite, avec un
         reflet brillant qui la parcourt. Si valeur est None (on ne sait pas
         combien il reste), un petit segment fait des allers-retours."""
         n = self.nombre
-        fond = attenuer(couleur, 0.06)
+        couleurs = [self._couleur_barre(i, couleur, t) for i in range(n)]
         if valeur is None:
             centre = (n - 1) * (0.5 - 0.5 * math.cos(t * 2.0))
-            return [melanger(fond, couleur, max(0.0, 1 - abs(i - centre) / 4)) for i in range(n)]
+            return [melanger(attenuer(c, 0.06), c, max(0.0, 1 - abs(i - centre) / 4))
+                    for i, c in enumerate(couleurs)]
         plein = valeur * n
         reflet = (t * n * 0.6) % max(plein, 1)
         image = []
-        for i in range(n):
+        for i, c in enumerate(couleurs):
+            fond = attenuer(c, 0.06)            # la partie vide, à peine allumée
             if i + 1 <= plein:
                 brillance = max(0.0, 1 - abs(i - reflet) / 3)
-                image.append(melanger(couleur, (255, 255, 255), 0.5 * brillance))
+                image.append(melanger(c, (255, 255, 255), 0.5 * brillance))
             elif i < plein:                     # la LED du bout, à moitié remplie
-                image.append(melanger(fond, couleur, plein - i))
+                image.append(melanger(fond, c, plein - i))
             else:
                 image.append(fond)
         return image
@@ -264,32 +291,40 @@ class Leds:
                 image[moitie + i] = couleur
         return image
 
-    def _arrivee(self, couleur, age):
-        """Deux comètes partent des bords, se croisent au centre, puis tout
-        le bandeau « respire » une fois dans la couleur du copain."""
+    def _arrivee(self, couleur, couleur_copain, age):
+        """Deux comètes partent des bords : celle de gauche dans la couleur du
+        service (Steam, Discord), celle de droite dans la couleur du copain.
+        Elles se croisent, puis le bandeau « respire » une fois, en dégradé
+        de l'une à l'autre."""
         n = self.nombre
         if age < 1.5:
             tete = age / 1.5 * (n - 1)
-            image = []
+            image = [(0, 0, 0)] * n
             for i in range(n):
-                d = min(abs(i - tete), abs((n - 1 - i) - tete))
-                image.append(attenuer(couleur, max(0.0, 1 - d / 6)) if i <= tete or n - 1 - i <= tete
-                             else (0, 0, 0))
+                gauche = attenuer(couleur, max(0.0, 1 - (tete - i) / 6)) if i <= tete else (0, 0, 0)
+                j = n - 1 - i                              # distance depuis le bord droit
+                droite = attenuer(couleur_copain, max(0.0, 1 - (tete - j) / 6)) if j <= tete else (0, 0, 0)
+                image[i] = tuple(min(255, a + b) for a, b in zip(gauche, droite))
             return image
-        respiration = math.sin((age - 1.5) / 1.5 * 3.1416)
-        return [attenuer(couleur, max(0.0, respiration))] * n
+        respiration = max(0.0, math.sin((age - 1.5) / 1.5 * math.pi))
+        return [attenuer(melanger(couleur, couleur_copain, i / max(n - 1, 1)), respiration)
+                for i in range(n)]
 
     def calculer_image(self, maintenant):
         n = self.nombre
         if self.flash and maintenant - self.flash[1] < self.flash[2]:
             couleur, debut, duree = self.flash
             return [attenuer(couleur, 1 - (maintenant - debut) / duree)] * n
-        if self.arrivee and maintenant - self.arrivee[1] < 3.0:
-            return self._arrivee(self.arrivee[0], maintenant - self.arrivee[1])
-        if maintenant - self.vu_recu < 0.5:
-            return self._vu()
-        if maintenant - self.demarrage < 2.5:
+        if self.arrivee and maintenant - self.arrivee[2] < 3.0:
+            return self._arrivee(self.arrivee[0], self.arrivee[1], maintenant - self.arrivee[2])
+        if maintenant - self.demarrage < 2.5:       # le Pi ou le PC vient de démarrer
             return self._barre(min(1.0, (maintenant - self.demarrage) / 2), (0, 120, 255), maintenant)
+        if maintenant - self.extinction < 1.5:      # le PC s'éteint : la barre se vide
+            return self._barre(max(0.0, 1 - (maintenant - self.extinction) / 1.5), (0, 120, 255), maintenant)
+        # Le PC envoie le VU-mètre en permanence, même en silence : on ne
+        # l'affiche que s'il y a vraiment du son, sinon il cacherait tout le reste.
+        if maintenant - self.vu_recu < 0.5 and max(self.vu) > 0.03:
+            return self._vu()
         if self.progression and maintenant - self.progression[2] < 30:   # oubliée après 30 s sans nouvelles
             return self._barre(self.progression[0], self.progression[1], maintenant)
         image = [(0, 0, 0)] * n
@@ -327,6 +362,9 @@ class Presence:
         self.couleurs = {"steam": hex_vers_rgb(conf.get("couleur_steam", "#1b9cff")),
                          "discord": hex_vers_rgb(conf.get("couleur_discord", "#5865f2"))}
         self.copains = conf.get("copains", [])
+        # La couleur perso de chaque copain (facultative) : couleur = "#ff8800"
+        self.couleurs_copains = {c["nom"]: hex_vers_rgb(c["couleur"])
+                                 for c in self.copains if c.get("couleur")}
         # etats[nom][service] = {"en_ligne": bool, "jeu": str ou None}
         self.etats = {c["nom"]: {} for c in self.copains}
         self.erreurs_vues = set()
@@ -363,12 +401,14 @@ class Presence:
             if jeu and jeu != avant["jeu"]:
                 self.salon.notifier(f"{nom} joue à {jeu} ({self.NOMS[service]}) — on y va ?",
                                     "#%02x%02x%02x" % couleur, "copains", flash=False)
-                self.salon.leds.copain_arrive(couleur)
+                self.salon.leds.copain_arrive(couleur, self.couleurs_copains.get(nom))
             elif en_ligne and not avant["en_ligne"]:
                 self.salon.notifier(f"{nom} est en ligne sur {self.NOMS[service]}",
                                     "#%02x%02x%02x" % couleur, "copains", flash=False)
-                self.salon.leds.copain_arrive(couleur)
-        self.salon.leds.temoins = [self.couleurs[srv] for etats in self.etats.values()
+                self.salon.leds.copain_arrive(couleur, self.couleurs_copains.get(nom))
+        # Un témoin par copain et par service, dans la couleur du copain s'il en a une
+        self.salon.leds.temoins = [self.couleurs_copains.get(n, self.couleurs[srv])
+                                   for n, etats in self.etats.items()
                                    for srv, e in etats.items() if e["en_ligne"]]
         if avant != self.etats[nom][service]:
             self.salon.diffuser("copains", self.etat())
@@ -653,6 +693,9 @@ def creer_gestionnaire(salon):
                     # {"progression": 0.42} → barre remplie à 42 %
                     # {"progression": null} → « ça charge » sans pourcentage
                     # {"progression": false} → on arrête
+                    if d.get("effet") in ("demarrage", "extinction"):   # envoyé par l'agent du PC
+                        setattr(salon.leds, d["effet"], time.time())
+                        return self.repondre(200, {"ok": True})
                     valeur = d.get("progression", False)
                     if valeur not in (None, False):
                         valeur = max(0.0, min(1.0, float(valeur)))
@@ -666,6 +709,8 @@ def creer_gestionnaire(salon):
                     nom = str(d.get("nom", "Copain"))[:40]
                     if service not in salon.copains.etats.get(nom, {}):
                         salon.copains.mettre_a_jour(nom, service, False)
+                    if d.get("couleur"):
+                        salon.copains.couleurs_copains[nom] = hex_vers_rgb(d["couleur"])
                     salon.copains.mettre_a_jour(nom, service, bool(d.get("en_ligne", True)),
                                                 d.get("jeu"))
                 elif chemin == "/api/pc/volume":
