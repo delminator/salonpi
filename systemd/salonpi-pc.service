@@ -5,7 +5,7 @@ Description=salonpi-pc - volume et VU-metre pour salonpi
 After=pipewire.service pipewire-pulse.service
 
 [Service]
-ExecStart=/usr/bin/python3 %h/.local/share/salonpi/salonpi_pc.py --pi PI --jeton JETON
+ExecStart=/usr/bin/python3 %h/.local/share/salonpi/salonpi_pc.py --pi PI --jeton JETON --vu musique
 Restart=on-failure
 RestartSec=10
 

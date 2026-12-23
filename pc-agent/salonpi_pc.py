@@ -165,6 +165,26 @@ def mesurer_vu(quand_mesure):
         time.sleep(2)   # parec s'est arrêté (changement de sortie son…) : on relance
 
 
+def musique_en_cours():
+    """Vrai si un lecteur joue en ce moment (Spotify, Firefox/YouTube, VLC,
+    Rhythmbox…). Ces lecteurs l'annoncent sur le « bus » D-Bus avec MPRIS,
+    un standard de Linux : on demande juste qui est en train de jouer."""
+    try:
+        sortie = subprocess.run(["busctl", "--user", "--json=short", "call", "org.freedesktop.DBus",
+                                 "/org/freedesktop/DBus", "org.freedesktop.DBus", "ListNames"],
+                                capture_output=True, text=True, timeout=3, check=True).stdout
+        lecteurs = [n for n in json.loads(sortie)["data"][0] if n.startswith("org.mpris.MediaPlayer2.")]
+        for lecteur in lecteurs:
+            etat = subprocess.run(["busctl", "--user", "get-property", lecteur, "/org/mpris/MediaPlayer2",
+                                   "org.mpris.MediaPlayer2.Player", "PlaybackStatus"],
+                                  capture_output=True, text=True, timeout=3).stdout
+            if '"Playing"' in etat:
+                return True
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError, IndexError):
+        return True     # en cas de doute, on laisse passer le VU-mètre
+    return False
+
+
 # ------------------------------------------------------------ serveur HTTP ----
 
 def creer_gestionnaire(jeton):
@@ -210,6 +230,9 @@ def main():
     p.add_argument("--port", type=int, default=8790, help="port de l'agent (défaut 8790)")
     p.add_argument("--port-vu", type=int, default=8791, help="port UDP du Pi (défaut 8791)")
     p.add_argument("--port-pi", type=int, default=8780, help="port web du Pi (défaut 8780)")
+    p.add_argument("--vu", choices=["musique", "toujours"], default="musique",
+                   help="musique = VU-mètre seulement quand un lecteur joue (défaut) ; "
+                        "toujours = dès qu'il y a du son (jeux, vidéos, bips…)")
     p.add_argument("--test-vu", action="store_true", help="affiche le VU-mètre dans le terminal")
     p.add_argument("--test-steam", action="store_true",
                    help="affiche la progression des téléchargements Steam dans le terminal")
@@ -244,7 +267,20 @@ def main():
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     adresse_pi = (socket.gethostbyname(args.pi), args.port_vu)
 
+    # En mode « musique », on vérifie toutes les 2 secondes si un lecteur joue.
+    lecture = {"en_cours": True}
+
+    def surveiller_lecteurs():
+        while True:
+            lecture["en_cours"] = musique_en_cours()
+            time.sleep(2)
+
+    if args.vu == "musique":
+        threading.Thread(target=surveiller_lecteurs, daemon=True).start()
+
     def envoyer(g, d):
+        if not lecture["en_cours"]:
+            return      # pas de musique : le bandeau reste libre pour le reste
         paquet = json.dumps({"g": round(g, 3), "d": round(d, 3), "jeton": args.jeton})
         try:
             sock.sendto(paquet.encode(), adresse_pi)
