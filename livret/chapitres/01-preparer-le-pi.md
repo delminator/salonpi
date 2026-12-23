@@ -95,7 +95,7 @@ sudo apt install -y git v4l-utils qrencode
 ::: commande
 **Sur le Pi :**
 ```
-git clone https://github.com/VOTRE-COMPTE/salonpi.git
+git clone https://github.com/delminator/salonpi.git
 cd salonpi
 ls
 ```

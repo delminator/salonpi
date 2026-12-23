@@ -50,7 +50,7 @@ Avant chaque commande, regarde bien **où** tu dois la taper. En cas de doute, r
 
 | Matériel | Pourquoi |
 |---|---|
-| **Raspberry Pi Zero 2 WH** (le « H » = picots déjà soudés) | le cerveau du projet : pas d'écran, pas de clavier, il se pilote par le réseau |
+| **Raspberry Pi Zero 2 W** ou **WH** | le cerveau du projet : pas d'écran, pas de clavier, il se pilote par le réseau |
 | Alimentation micro-USB 5 V 2,5 A (l'officielle de préférence) | une alim faiblarde = plantages bizarres |
 | Carte microSD 16 ou 32 Go | le « disque dur » du Pi |
 | Petit boîtier pour Pi Zero (ouvert sur les picots) | le protège, il va tourner jour et nuit |
@@ -61,6 +61,10 @@ Avant chaque commande, regarde bien **où** tu dois la taper. En cas de doute, r
 
 ::: astuce
 **Pourquoi un Pi Zero 2 ?** salonpi ne fait que de petites choses : répondre au téléphone, allumer des LED, envoyer un signal infrarouge. Le Pi Zero 2 W suffit largement et coûte bien moins cher qu'un Pi 5. Tout le livret marche aussi avec un Pi 3, 4 ou 5 si tu en as un qui traîne.
+:::
+
+::: probleme
+**W ou WH ?** Le « H » veut dire que les **picots** (la rangée de 40 broches) sont déjà soudés. Sans eux, impossible de brancher l'infrarouge et le bandeau. Ton Pi est un « W » sans picots ? Ajoute un *GPIO hammer header* (des picots qu'on enfonce au marteau, sans soudure, le kit fournit l'outil), ou soude une barrette de 2 × 20 picots.
 :::
 
 ### Pour le plan B HDMI-CEC (chapitre 4, optionnel)
@@ -74,9 +78,11 @@ Avant chaque commande, regarde bien **où** tu dois la taper. En cas de doute, r
 | Matériel | Pourquoi |
 |---|---|
 | Bandeau WS2812B 5 V (60 LED/m, 1 m) | des LED dont on choisit la couleur une par une |
-| Alimentation 5 V 4 A | le Pi ne peut pas alimenter 60 LED |
+| Alimentation 5 V 2 A minimum, fiche jack 5,5 × 2,1 mm (4 A pour pousser la luminosité) | le Pi ne peut pas alimenter 60 LED |
 | Convertisseur de niveau 74AHCT125 | le Pi parle en 3,3 V, le bandeau attend du 5 V |
 | Condensateur 1000 µF et résistance 330 Ω | protègent le bandeau |
+| Fiche jack DC femelle à bornier à vis | brancher l'alim sans souder |
+| Une breadboard et des fils Dupont mâle-mâle et mâle-femelle | monter le tout sans souder |
 
 ::: astuce
 **Pourquoi un Raspberry Pi plutôt qu'une appli toute faite ?** Parce que tout reste chez toi (aucun compte, aucun cloud), que tu comprends ce qui se passe, et que tu peux ajouter n'importe quelle idée : un bouton « soirée film », un réveil en musique, une notification quand le lave-linge a fini…

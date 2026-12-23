@@ -37,7 +37,7 @@ Le message arrive sur le téléphone et fait flasher le bandeau LED.
 ::: commande
 Après `installer-pc.sh`, **déconnecte-toi puis reconnecte-toi** (GNOME ne découvre les nouvelles extensions qu'à l'ouverture de session), puis :
 ```
-gnome-extensions enable salonpi@salonpi.github.io
+gnome-extensions enable salonpi@delminator.github.io
 ```
 :::
 
@@ -55,7 +55,7 @@ puis désactive et réactive l'extension. Une ligne mentionnant `salonpi` y indi
 
 ## 9.3 Personnaliser l'extension
 
-Le code est dans `~/.local/share/gnome-shell/extensions/salonpi@salonpi.github.io/extension.js`. Idées pour démarrer :
+Le code est dans `~/.local/share/gnome-shell/extensions/salonpi@delminator.github.io/extension.js`. Idées pour démarrer :
 
 - **Changer l'icône** : remplace `audio-speakers-symbolic` par `weather-clear-night-symbolic` ou `starred-symbolic`. Toutes les icônes disponibles se voient avec l'application *Icon Library* (`flatpak install flathub org.gnome.design.IconLibrary`).
 - **Ajouter un bouton « Soirée film »** : copie la ligne `this.menu.addAction('Envoyer « coucou »…` et, dans la fonction, enchaîne plusieurs actions (allumer l'ampli, éteindre la lampe, volume à 30…).

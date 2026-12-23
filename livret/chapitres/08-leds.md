@@ -4,27 +4,61 @@
 
 ## 8.1 Le branchement
 
-**Tout débranché, Pi compris.**
+**Tout débranché, Pi compris.** Ce chapitre se monte sur la **breadboard**, sans soudure.
+
+### Le schéma d'ensemble
 
 ```
-Alim 5 V (+) ──────────────┬──────────── +5V du bandeau
-                           │
-                     [1000 µF]   (patte − vers GND)
-                           │
-Alim 5 V (−) ──────────────┴──┬───────── GND du bandeau
-                              └───────── GND du Pi (broche 6)
+Alim 5 V ─► fiche jack à bornier (+) ──┬──────────────► fil ROUGE du bandeau (+5V)
+                                       │
+                                  [1000 µF]   (bande grise « − » vers GND)
+                                       │
+            fiche jack à bornier (−) ──┴──┬───────────► fil BLANC du bandeau (GND)
+                                          └───────────► GND du Pi (broche 6)
 
-Pi broche 19 (GPIO 10, MOSI) ── 74AHCT125 ── [330 Ω] ── DIN du bandeau
+Pi broche 19 (GPIO 10) ──► 74AHCT125 ──► [330 Ω] ──► fil VERT du bandeau (DIN)
 ```
 
 Les trois règles d'or :
 
-1. **Le bandeau ne s'alimente jamais par le Pi** : une alim 5 V à part.
+1. **Le bandeau ne s'alimente jamais par le Pi** : il a sa propre alim 5 V, et le Pi garde la sienne.
 2. **Masse commune** : le GND de l'alim, du bandeau et du Pi sont reliés.
 3. **Le convertisseur 74AHCT125** transforme le signal 3,3 V du Pi en 5 V pour le bandeau. Sans lui, ça marche… parfois.
 
+::: probleme
+- **Le sens du bandeau** : de petites flèches sont imprimées dessus. On branche au **début**, là où la flèche part. Brancher à l'autre bout ne casse rien, mais rien ne s'allume.
+- **Les couleurs des fils** varient d'un fabricant à l'autre. Fie-toi aux inscriptions sur le bandeau : `5V` (ou `+5V`), `GND`, et `DIN` (ou `DI`).
+- **Le condensateur a un sens** : la bande grise marquée « − » va au GND.
+:::
+
+### La puce 74AHCT125, broche par broche
+
+Enfonce la puce **à cheval sur la rainure** du milieu de la breadboard. L'encoche (ou le petit rond) indique la **broche 1** : en haut à gauche quand l'encoche est en haut. Les broches se comptent ensuite vers le bas, puis remontent de l'autre côté :
+
+```
+                 ┌────U────┐
+         GND ─ 1─┤ 1OE VCC ├─14─ +5V
+  Pi GPIO 10 ─ 2─┤ 1A  4OE ├─13─ +5V
+ 330 Ω → DIN ─ 3─┤ 1Y   4A ├─12─ GND
+         +5V ─ 4─┤ 2OE  4Y ├─11─ (rien)
+         GND ─ 5─┤ 2A  3OE ├─10─ +5V
+      (rien) ─ 6─┤ 2Y   3A ├─9 ─ GND
+         GND ─ 7─┤ GND  3Y ├─8 ─ (rien)
+                 └─────────┘
+```
+
+| Broche | Va vers | Pourquoi |
+|---|---|---|
+| 14 | +5V de l'alim | alimente la puce **en 5 V** : c'est ce qui donne un signal 5 V en sortie |
+| 7 | GND | la masse |
+| 1 | GND | active la porte n° 1 (elle s'active quand cette broche est à 0) |
+| 2 | broche 19 du Pi (GPIO 10) | le signal 3,3 V qui arrive du Pi |
+| 3 | résistance 330 Ω, puis DIN du bandeau | le signal 5 V qui repart vers le bandeau |
+| 4, 10, 13 | +5V | désactivent les trois portes qu'on n'utilise pas |
+| 5, 9, 12 | GND | évitent que les entrées inutilisées « flottent » |
+
 ::: astuce
-Pourquoi la broche 19 (SPI) ? Selon le modèle, les Pi ne pilotent pas ces LED de la même façon (le Pi 5 est différent des autres). Avec **SPI**, la même méthode marche sur tous : Zero 2, 3, 4 et 5.
+La puce a quatre portes identiques, on n'en utilise qu'une. Il en reste 9 dans le sachet : de quoi recommencer si tu te trompes !
 :::
 
 ## 8.2 Activer SPI et installer la bibliothèque
@@ -51,6 +85,10 @@ mode = "spi"
 nombre = 60
 luminosite = 0.3
 ```
+
+::: probleme
+**Avec une alimentation 5 V 2 A, ne dépasse pas `luminosite = 0.5`.** 60 LED en blanc à fond tirent environ 3,6 A : l'alim chaufferait et le bandeau clignoterait. À 0,3, elles tirent au plus 1,1 A, et c'est déjà très lumineux dans un salon le soir.
+:::
 
 Puis on dit au service d'utiliser le Python du `venv` :
 

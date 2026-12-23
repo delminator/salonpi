@@ -8,7 +8,7 @@ set -euo pipefail
 PI="${1:?Usage : $0 <nom-du-pi> <jeton>}"
 JETON="${2:?Usage : $0 <nom-du-pi> <jeton>}"
 DOSSIER="$(cd "$(dirname "$0")/.." && pwd)"
-UUID="salonpi@salonpi.github.io"
+UUID="salonpi@delminator.github.io"
 
 # 1. l'agent
 mkdir -p ~/.local/share/salonpi ~/.config/systemd/user
