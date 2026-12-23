@@ -4,6 +4,22 @@
 
 ## 6.1 Un QR code pour ne rien recopier
 
+D'abord, l'adresse IP du Pi et ton jeton :
+
+::: commande
+**Sur le Pi :**
+```
+hostname -I
+grep jeton ~/salonpi/server/config.toml
+```
+:::
+
+::: attendu
+`hostname -I` affiche l'adresse IP du Pi, par exemple `192.168.1.20` (s'il y a une deuxième adresse, plus longue avec des `:`, ignore-la). `grep` cherche le mot « jeton » dans le fichier et affiche la ligne trouvée.
+:::
+
+Puis fabrique le QR code :
+
 ::: commande
 **Sur le Pi** (remplace l'adresse IP et le jeton par les tiens) :
 ```

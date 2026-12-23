@@ -2,6 +2,36 @@
 
 Tu as maintenant un salon connecté qui ne dépend d'aucun cloud. Quelques idées pour continuer :
 
+## Mettre salonpi à jour
+
+Quand une nouvelle version sort sur GitHub, `git` sait la récupérer :
+
+::: commande
+**Sur le Pi :**
+```
+cd ~/salonpi
+git status
+git pull
+sudo systemctl restart salonpi
+```
+:::
+
+- `git status` te montre les fichiers **que tu as modifiés**. Ton `config.toml` et tes codes infrarouges n'y apparaissent pas : ils sont rangés à part, `git pull` n'y touchera jamais.
+- `git pull` télécharge les nouveautés. `git log --oneline -5` affiche ensuite les 5 dernières, une par ligne.
+
+::: commande
+**Sur le PC :**
+```
+cd ~/salonpi
+git pull
+bash install/installer-pc.sh salonpi.local TON-JETON
+```
+:::
+
+::: probleme
+**`git pull` refuse** (« your local changes would be overwritten ») : tu as modifié un fichier du projet, et la nouvelle version aussi. `git stash` met tes modifications de côté, `git pull` passe, puis `git stash pop` les remet. En cas de conflit, git te montre les deux versions dans le fichier : garde ce que tu veux.
+:::
+
 ## Idées faciles
 
 - **Bouton « Soirée film »** sur le téléphone : dans `web/index.html`, ajoute un bouton ; dans `web/app.js`, enchaîne `action("ampli/alimentation", {allumer: true})`, `action("prise/lampe", {allumer: false})`…

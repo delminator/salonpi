@@ -47,6 +47,23 @@ Tu vas travailler sur **deux ordinateurs** :
 
 Avant chaque commande, regarde bien **où** tu dois la taper. En cas de doute, regarde le nom après le `@`.
 
+## Ta trousse de survie du terminal
+
+Six réflexes qui font gagner un temps fou. Essaie-les tout de suite dans un terminal (sur Fedora : touche **Super**, puis tape « Terminal ») :
+
+| Touche ou commande | Ce que ça fait |
+|---|---|
+| **Tab** | complète automatiquement : tape `cd Doc` puis **Tab**, et le terminal écrit `cd Documents/` à ta place. Si rien ne se passe, appuie deux fois : il te montre les choix possibles. |
+| **Flèche ↑** | rappelle les commandes précédentes : inutile de retaper. |
+| **Ctrl+C** | arrête le programme en cours (dans le terminal, ce n'est **pas** « copier » !). |
+| **Ctrl+Maj+C / Ctrl+Maj+V** | copier / coller dans le terminal. Pratique pour les commandes de ce livret. |
+| `pwd`, `ls`, `cd dossier`, `cd ..`, `cd ~` | où suis-je ? / qu'y a-t-il ici ? / entrer dans un dossier / remonter d'un cran / rentrer à la maison |
+| `commande --help` | l'aide rapide de presque n'importe quelle commande. `man commande` pour le manuel complet (**q** pour quitter). |
+
+::: astuce
+Une commande qui ne répond rien, c'est en général **bon signe** : sous Linux, pas de nouvelles, bonnes nouvelles. Les erreurs, elles, s'affichent toujours.
+:::
+
 ## Le matériel
 
 Tout est listé au début du livret, dans **la liste des ingrédients**. Quelques précisions :
