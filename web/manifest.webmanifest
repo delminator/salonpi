@@ -1,0 +1,12 @@
+{
+  "name": "Salon",
+  "short_name": "Salon",
+  "description": "Télécommande du salon (salonpi)",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#101418",
+  "theme_color": "#101418",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

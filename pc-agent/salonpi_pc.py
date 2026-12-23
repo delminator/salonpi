@@ -1,0 +1,185 @@
+#!/usr/bin/env python3
+"""salonpi-pc — l'agent qui tourne sur le PC Fedora.
+
+Deux rôles :
+  1. Régler le volume du PC à distance (le Pi, le téléphone ou GNOME lui demandent).
+     Il utilise  wpctl  (PipeWire), déjà installé sur Fedora.
+  2. Mesurer le son qui sort du PC et envoyer les niveaux au Pi ~30 fois par
+     seconde (VU-mètre). Il "écoute" la sortie son avec  parec  (paquet
+     pulseaudio-utils, présent par défaut sur Fedora Workstation).
+
+Lancer :
+    python3 salonpi_pc.py --pi salonpi.local --jeton MON-JETON
+Sans Pi (juste pour voir le VU-mètre dans le terminal) :
+    python3 salonpi_pc.py --test-vu
+"""
+import argparse
+import array
+import json
+import math
+import re
+import socket
+import subprocess
+import sys
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+VERSION = "0.1.0"
+SORTIE = "@DEFAULT_AUDIO_SINK@"     # la sortie son par défaut (celle reliée à l'ampli)
+
+
+# ---------------------------------------------------------------- volume ----
+
+def lire_volume():
+    """Renvoie (volume 0–100, muet ?) en lisant  wpctl get-volume."""
+    texte = subprocess.run(["wpctl", "get-volume", SORTIE], capture_output=True,
+                           text=True, check=True, timeout=3).stdout
+    # Exemple de réponse : "Volume: 0.45 [MUTED]"
+    trouve = re.search(r"Volume:\s*([\d.]+)", texte)
+    volume = round(float(trouve.group(1)) * 100) if trouve else 0
+    return volume, "MUTED" in texte
+
+
+def regler_volume(valeur=None, pas=None, muet=None):
+    if valeur is not None:
+        valeur = max(0, min(100, int(valeur)))
+        subprocess.run(["wpctl", "set-volume", SORTIE, f"{valeur}%"], check=True, timeout=3)
+    if pas:
+        signe = "+" if int(pas) > 0 else "-"
+        # -l 1.0 = jamais plus de 100 % (protège les oreilles et les enceintes)
+        subprocess.run(["wpctl", "set-volume", "-l", "1.0", SORTIE,
+                        f"{abs(int(pas))}%{signe}"], check=True, timeout=3)
+    if muet is not None:
+        etat = "toggle" if muet == "basculer" else ("1" if muet else "0")
+        subprocess.run(["wpctl", "set-mute", SORTIE, etat], check=True, timeout=3)
+    v, m = lire_volume()
+    return {"volume": v, "muet": m}
+
+
+# -------------------------------------------------------------- VU-mètre ----
+
+TAUX = 22050          # échantillons par seconde : largement assez pour un VU-mètre
+IMAGES = 30           # mesures envoyées par seconde
+
+
+def niveau(echantillons):
+    """Transforme un paquet d'échantillons en un niveau entre 0 et 1.
+    On calcule la puissance moyenne (RMS) puis on la passe en décibels,
+    pour que le VU-mètre réagisse comme l'oreille : -60 dB = 0, 0 dB = 1."""
+    if not echantillons:
+        return 0.0
+    rms = math.sqrt(sum(e * e for e in echantillons) / len(echantillons)) / 32768
+    if rms <= 0:
+        return 0.0
+    db = 20 * math.log10(rms)
+    return max(0.0, min(1.0, (db + 60) / 60))
+
+
+def mesurer_vu(quand_mesure):
+    """Lit en continu le son qui sort du PC et appelle quand_mesure(gauche, droite)."""
+    taille = TAUX // IMAGES * 2 * 2     # échantillons/image × 2 canaux × 2 octets
+    commande = ["parec", "--device=@DEFAULT_MONITOR@", "--format=s16le",
+                f"--rate={TAUX}", "--channels=2", "--latency-msec=30", "--raw"]
+    lisse_g = lisse_d = 0.0
+    while True:
+        proc = subprocess.Popen(commande, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        try:
+            while True:
+                brut = proc.stdout.read(taille)
+                if not brut:
+                    break
+                ech = array.array("h", brut[: len(brut) // 2 * 2])
+                g, d = niveau(ech[0::2]), niveau(ech[1::2])
+                # montée rapide, descente douce : c'est ce qui rend un VU-mètre agréable
+                lisse_g = g if g > lisse_g else lisse_g * 0.85 + g * 0.15
+                lisse_d = d if d > lisse_d else lisse_d * 0.85 + d * 0.15
+                quand_mesure(lisse_g, lisse_d)
+        finally:
+            proc.kill()
+        time.sleep(2)   # parec s'est arrêté (changement de sortie son…) : on relance
+
+
+# ------------------------------------------------------------ serveur HTTP ----
+
+def creer_gestionnaire(jeton):
+    class Gestionnaire(BaseHTTPRequestHandler):
+        def log_message(self, fmt, *args):
+            pass
+
+        def repondre(self, code, donnees):
+            corps = json.dumps(donnees).encode()
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(corps)))
+            self.end_headers()
+            self.wfile.write(corps)
+
+        def do_GET(self):
+            if self.headers.get("X-Jeton") != jeton:
+                return self.repondre(401, {"erreur": "jeton invalide"})
+            if self.path == "/etat":
+                v, m = lire_volume()
+                return self.repondre(200, {"volume": v, "muet": m, "version": VERSION})
+            self.repondre(404, {"erreur": "inconnu"})
+
+        def do_POST(self):
+            if self.headers.get("X-Jeton") != jeton:
+                return self.repondre(401, {"erreur": "jeton invalide"})
+            if self.path != "/volume":
+                return self.repondre(404, {"erreur": "inconnu"})
+            try:
+                taille = min(int(self.headers.get("Content-Length", 0) or 0), 10_000)
+                d = json.loads(self.rfile.read(taille) or b"{}")
+                self.repondre(200, regler_volume(d.get("valeur"), d.get("pas"), d.get("muet")))
+            except (ValueError, OSError, subprocess.SubprocessError) as e:
+                self.repondre(400, {"erreur": str(e)})
+
+    return Gestionnaire
+
+
+def main():
+    p = argparse.ArgumentParser(description="Agent salonpi pour le PC Fedora")
+    p.add_argument("--pi", help="nom ou IP du Raspberry Pi (ex : salonpi.local)")
+    p.add_argument("--jeton", help="le même jeton que dans config.toml du Pi")
+    p.add_argument("--port", type=int, default=8790, help="port de l'agent (défaut 8790)")
+    p.add_argument("--port-vu", type=int, default=8791, help="port UDP du Pi (défaut 8791)")
+    p.add_argument("--test-vu", action="store_true", help="affiche le VU-mètre dans le terminal")
+    args = p.parse_args()
+
+    if args.test_vu:
+        def barre(g, d):
+            print(f"\rG {'█' * int(g * 30):<30}  D {'█' * int(d * 30):<30}", end="", flush=True)
+        try:
+            mesurer_vu(barre)
+        except KeyboardInterrupt:
+            print()
+        return
+
+    if not args.pi or not args.jeton:
+        sys.exit("Il faut --pi et --jeton (ou --test-vu pour un essai).")
+
+    # Le VU-mètre part dans un fil d'exécution à part, en UDP vers le Pi.
+    # UDP = on envoie sans attendre de réponse : si un paquet se perd, tant pis,
+    # le suivant arrive 33 ms plus tard. Parfait pour du "temps réel".
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    adresse_pi = (socket.gethostbyname(args.pi), args.port_vu)
+
+    def envoyer(g, d):
+        paquet = json.dumps({"g": round(g, 3), "d": round(d, 3), "jeton": args.jeton})
+        try:
+            sock.sendto(paquet.encode(), adresse_pi)
+        except OSError:
+            pass
+
+    threading.Thread(target=mesurer_vu, args=(envoyer,), daemon=True).start()
+    serveur = ThreadingHTTPServer(("0.0.0.0", args.port), creer_gestionnaire(args.jeton))
+    print(f"salonpi-pc {VERSION} : volume sur le port {args.port}, VU-mètre → {args.pi}:{args.port_vu}")
+    try:
+        serveur.serve_forever()
+    except KeyboardInterrupt:
+        print("au revoir !")
+
+
+if __name__ == "__main__":
+    main()

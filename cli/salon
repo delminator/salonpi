@@ -1,0 +1,113 @@
+#!/usr/bin/env python3
+"""salon — piloter le salon depuis le terminal.
+
+Exemples :
+  salon etat                       ce que fait le salon en ce moment
+  salon ampli on | off | bascule   allumer / éteindre l'ampli
+  salon volume + | -  [N]          volume de l'ampli (N crans)
+  salon pc 40 | +5 | -5 | muet     volume du PC
+  salon prise lampe on | off       une prise connectée
+  salon tele on | off | eveil on|off
+  salon notif "Le thé est prêt" [#ff8800]
+
+Réglages lus dans ~/.config/salonpi/client.json :
+  {"url": "http://salonpi.local:8780", "jeton": "MON-JETON"}
+"""
+import json
+import sys
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+FICHIER = Path.home() / ".config" / "salonpi" / "client.json"
+
+
+def charger():
+    if not FICHIER.exists():
+        FICHIER.parent.mkdir(parents=True, exist_ok=True)
+        FICHIER.write_text(json.dumps({"url": "http://salonpi.local:8780",
+                                       "jeton": "change-moi"}, indent=2) + "\n")
+        sys.exit(f"J'ai créé {FICHIER} : mets-y l'adresse du Pi et le jeton, puis recommence.")
+    return json.loads(FICHIER.read_text())
+
+
+def api(conf, chemin, donnees=None):
+    corps = None if donnees is None else json.dumps(donnees).encode()
+    req = urllib.request.Request(conf["url"].rstrip("/") + "/api/" + chemin, data=corps,
+                                 headers={"X-Jeton": conf["jeton"],
+                                          "Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=5) as r:
+            return json.load(r)
+    except urllib.error.HTTPError as e:
+        sys.exit(f"Erreur {e.code} : {json.load(e).get('erreur', e.reason)}")
+    except OSError as e:
+        sys.exit(f"Impossible de joindre le Pi ({conf['url']}) : {e}")
+
+
+def oui(mot):
+    if mot in ("on", "1", "oui", "allume"):
+        return True
+    if mot in ("off", "0", "non", "eteins"):
+        return False
+    if mot in ("bascule", "toggle"):
+        return "basculer"
+    sys.exit(f"« {mot} » : je comprends on, off ou bascule.")
+
+
+def afficher_etat(e):
+    a = e["ampli"]
+    print(f"{a['nom']:<12} {'🟢 allumé' if a['allume'] else '⚫ éteint'}   volume {a['volume']}")
+    pc = e["pc"]
+    if pc.get("en_ligne"):
+        print(f"{'PC':<12} volume {pc['volume']}{'  (muet)' if pc['muet'] else ''}")
+    else:
+        print(f"{'PC':<12} hors ligne")
+    for p in e["prises"]:
+        print(f"{p['nom']:<12} {'🟢 on' if p['allumee'] else '⚫ off'}   (salon prise {p['id']} …)")
+    print(f"{'Télé':<12} anti-veille {'activé' if e['tele']['anti_veille'] else 'désactivé'}")
+    if e["simulation"]:
+        print("\n(le Pi tourne en mode simulation)")
+
+
+def main(args):
+    if not args or args[0] in ("-h", "--help", "aide"):
+        print(__doc__)
+        return
+    conf = charger()
+    cmd, reste = args[0], args[1:]
+    if cmd == "etat":
+        afficher_etat(api(conf, "etat"))
+    elif cmd == "ampli" and reste:
+        api(conf, "ampli/alimentation", {"allumer": oui(reste[0])})
+    elif cmd == "volume" and reste:
+        crans = int(reste[1]) if len(reste) > 1 else 1
+        api(conf, "ampli/volume", {"pas": crans if reste[0] == "+" else -crans})
+    elif cmd == "pc" and reste:
+        v = reste[0]
+        if v == "muet":
+            r = api(conf, "pc/volume", {"muet": "basculer"})
+        elif v[0] in "+-":
+            r = api(conf, "pc/volume", {"pas": int(v)})
+        else:
+            r = api(conf, "pc/volume", {"valeur": int(v)})
+        print(f"PC : volume {r['volume']}{' (muet)' if r['muet'] else ''}")
+    elif cmd == "prise" and len(reste) == 2:
+        api(conf, f"prise/{reste[0]}", {"allumer": oui(reste[1])})
+    elif cmd == "tele" and reste:
+        if reste[0] == "eveil" and len(reste) == 2:
+            api(conf, "tele", {"action": "anti_veille", "actif": oui(reste[1]) is True})
+        else:
+            api(conf, "tele", {"action": "allumer" if oui(reste[0]) is True else "eteindre"})
+    elif cmd == "notif" and reste:
+        api(conf, "notification", {"texte": reste[0],
+                                   "couleur": reste[1] if len(reste) > 1 else "#00aaff",
+                                   "source": "terminal"})
+    else:
+        sys.exit("Commande inconnue. Tape  salon aide")
+    if cmd not in ("etat", "pc"):
+        print("✓")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

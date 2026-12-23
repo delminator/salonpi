@@ -1,0 +1,9 @@
+# secrets et réglages locaux
+server/config.toml
+server/ir-codes/
+client.json
+# fichiers générés
+livret/livret.html
+livret/livret.pdf
+__pycache__/
+*.pyc

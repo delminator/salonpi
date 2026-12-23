@@ -1,0 +1,8 @@
+{
+  "uuid": "salonpi@salonpi.github.io",
+  "name": "Salon (salonpi)",
+  "description": "Pilote l'ampli, le volume, les prises et la télé du salon via un Raspberry Pi, et affiche ses notifications.",
+  "shell-version": ["45", "46", "47", "48", "49", "50"],
+  "url": "https://github.com/",
+  "version-name": "0.1.0"
+}

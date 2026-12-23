@@ -1,0 +1,13 @@
+# Service UTILISATEUR du PC Fedora (pas besoin de sudo) : ~/.config/systemd/user/
+# Il démarre quand tu ouvres ta session, car il a besoin de ton son (PipeWire).
+[Unit]
+Description=salonpi-pc - volume et VU-metre pour salonpi
+After=pipewire.service pipewire-pulse.service
+
+[Service]
+ExecStart=/usr/bin/python3 %h/.local/share/salonpi/salonpi_pc.py --pi PI --jeton JETON
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101418">
+  <title>Salon</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon.svg">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>🎛️ Salon</h1>
+    <span id="connexion" class="pastille" title="connexion au Pi">●</span>
+  </header>
+
+  <main>
+    <!-- Le VU-mètre -->
+    <section class="carte">
+      <canvas id="vu" width="600" height="80" aria-label="VU-mètre"></canvas>
+      <p id="vu-info" class="petit">Le VU-mètre s'anime quand le PC joue du son.</p>
+    </section>
+
+    <!-- L'ampli -->
+    <section class="carte">
+      <h2 id="ampli-nom">Ampli</h2>
+      <button id="ampli-power" class="gros">⏻ Allumer</button>
+      <div class="ligne">
+        <button data-volume="-1">🔉 −</button>
+        <span id="ampli-volume" class="valeur">–</span>
+        <button data-volume="1">🔊 +</button>
+      </div>
+    </section>
+
+    <!-- Le PC -->
+    <section class="carte">
+      <h2>PC <span id="pc-etat" class="petit"></span></h2>
+      <input id="pc-volume" type="range" min="0" max="100" step="1" aria-label="volume du PC">
+      <div class="ligne">
+        <span id="pc-valeur" class="valeur">–</span>
+        <button id="pc-muet">🔇 Muet</button>
+      </div>
+    </section>
+
+    <!-- Les prises -->
+    <section class="carte">
+      <h2>Prises</h2>
+      <div id="prises" class="grille"></div>
+    </section>
+
+    <!-- La télé -->
+    <section class="carte">
+      <h2>Télé</h2>
+      <div class="ligne">
+        <button data-tele="allumer">📺 Allumer</button>
+        <button data-tele="eteindre">⏾ Éteindre</button>
+      </div>
+      <label class="interrupteur">
+        <input id="anti-veille" type="checkbox"> Empêcher la mise en veille
+      </label>
+    </section>
+
+    <!-- Les notifications -->
+    <section class="carte">
+      <h2>Notifications</h2>
+      <form id="form-notif" class="ligne">
+        <input id="notif-texte" placeholder="Un message pour le salon…" maxlength="200">
+        <input id="notif-couleur" type="color" value="#00aaff" aria-label="couleur">
+        <button>Envoyer</button>
+      </form>
+      <ul id="notifs"></ul>
+    </section>
+  </main>
+
+  <!-- Demandé une seule fois, puis gardé dans le téléphone -->
+  <dialog id="dialogue-jeton">
+    <form method="dialog">
+      <p>Entre le jeton secret (celui de <code>config.toml</code>) :</p>
+      <input id="jeton" autocomplete="off" required>
+      <button>OK</button>
+    </form>
+  </dialog>
+
+  <div id="bulle" role="status"></div>
+  <script src="app.js"></script>
+</body>
+</html>

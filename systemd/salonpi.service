@@ -1,0 +1,16 @@
+# Service du Raspberry Pi : démarre salonpi tout seul à l'allumage.
+# UTILISATEUR et DOSSIER sont remplacés par installer-pi.sh (ou à la main, chapitre 5).
+[Unit]
+Description=salonpi - telecommande du salon
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=UTILISATEUR
+WorkingDirectory=DOSSIER/server
+ExecStart=/usr/bin/python3 DOSSIER/server/salonpi.py
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

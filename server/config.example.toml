@@ -1,0 +1,58 @@
+# Configuration de salonpi — copie ce fichier en config.toml puis adapte-le.
+#   cp config.example.toml config.toml
+# Les lignes qui commencent par # sont des commentaires : elles sont ignorées.
+
+[serveur]
+port = 8780                    # page web : http://salonpi.local:8780
+port_vu = 8791                 # port UDP qui reçoit les niveaux du VU-mètre envoyés par le PC
+# Jeton secret partagé entre le Pi, le téléphone, le PC et GNOME.
+# Génère-en un avec :  python3 -c "import secrets; print(secrets.token_urlsafe(16))"
+jeton = "change-moi"
+
+# --- L'ampli ----------------------------------------------------------------
+[ampli]
+nom = "Ampli"
+# Comment allumer/éteindre l'ampli :
+#   "simulation" = rien de réel, pour tester
+#   "prise:ampli" = via la prise connectée qui s'appelle "ampli" (voir [[prises]])
+#   "ir"          = via l'infrarouge (codes appris au chapitre 3)
+alimentation = "simulation"
+# Volume de l'ampli : "simulation", "ir" ou "aucun" (on règle alors le volume du PC)
+volume = "simulation"
+
+# Fichiers de codes infrarouges appris avec  ir-ctl --receive  (chapitre 3)
+[ir]
+peripherique = "/dev/lirc0"
+dossier_codes = "ir-codes"     # contient power.txt, vol_plus.txt, vol_moins.txt
+
+# --- Les prises connectées ---------------------------------------------------
+# Une section [[prises]] par prise. type = "simulation" ou "shelly".
+[[prises]]
+id = "ampli"
+nom = "Prise ampli"
+type = "simulation"
+adresse = "192.168.1.50"       # adresse IP de la prise Shelly
+
+[[prises]]
+id = "lampe"
+nom = "Lampe"
+type = "simulation"
+adresse = "192.168.1.51"
+
+# --- La télé (HDMI-CEC) -------------------------------------------------------
+[tele]
+mode = "simulation"            # "simulation" ou "cec"
+peripherique = "/dev/cec0"
+# Toutes les combien de minutes on "réveille" la télé pour éviter la veille (0 = jamais)
+anti_veille_minutes = 0
+
+# --- Le PC Fedora --------------------------------------------------------------
+[pc]
+# Adresse de l'agent salonpi-pc qui tourne sur le PC (chapitre 7)
+url = "http://mon-pc.local:8790"
+
+# --- Le bandeau LED -------------------------------------------------------------
+[leds]
+mode = "simulation"            # "simulation", "spi" ou "aucun"
+nombre = 60                    # nombre de LED du bandeau
+luminosite = 0.3               # 0.0 à 1.0 — reste bas : 60 LED à fond = beaucoup de courant
