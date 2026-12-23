@@ -10,7 +10,7 @@ Le CEC est moins fiable que l'infrarouge pour l'anti-veille : beaucoup de télé
 
 HDMI-CEC permet aux appareils branchés en HDMI de se parler : c'est ce qui fait qu'une console allume la télé toute seule. Selon la marque, il porte un autre nom : Anynet+ (Samsung), SIMPLINK (LG), Bravia Sync (Sony), EasyLink (Philips), Viera Link (Panasonic). **Active-le** dans les réglages de la télé.
 
-Branche le Pi sur une **entrée HDMI libre** de la télé (le PC reste sur la sienne), avec un câble micro-HDMI vers HDMI. Sur le Pi, utilise la prise HDMI la plus proche du port d'alimentation.
+Branche le Pi sur une **entrée HDMI libre** de la télé (le PC reste sur la sienne), avec un câble mini-HDMI vers HDMI (sur un Pi 4 ou 5 : micro-HDMI, dans la prise la plus proche du port d'alimentation).
 
 ## 4.2 Parler à la télé
 

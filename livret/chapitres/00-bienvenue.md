@@ -50,20 +50,24 @@ Avant chaque commande, regarde bien **où** tu dois la taper. En cas de doute, r
 
 | Matériel | Pourquoi |
 |---|---|
-| Raspberry Pi 5 (4 Go) ou Raspberry Pi 4 | le cerveau du projet |
-| Alimentation officielle du Pi | une alim faiblarde = plantages bizarres |
-| Carte microSD 32 Go | le « disque dur » du Pi |
-| Boîtier avec ventilateur | il va tourner jour et nuit |
+| **Raspberry Pi Zero 2 WH** (le « H » = picots déjà soudés) | le cerveau du projet : pas d'écran, pas de clavier, il se pilote par le réseau |
+| Alimentation micro-USB 5 V 2,5 A (l'officielle de préférence) | une alim faiblarde = plantages bizarres |
+| Carte microSD 16 ou 32 Go | le « disque dur » du Pi |
+| Petit boîtier pour Pi Zero (ouvert sur les picots) | le protège, il va tourner jour et nuit |
 | Une ou plusieurs prises connectées **Shelly** (Plug S Gen3 ou équivalent) | se pilotent en local, sans passer par Internet |
 | Module récepteur infrarouge 38 kHz (TSOP38238 ou VS1838B) | pour apprendre les touches de la télécommande de la télé |
 | Module émetteur infrarouge **avec transistor** (ou LED IR 940 nm + transistor 2N2222 + résistances) | pour « appuyer » sur les touches de la télé à ta place |
 | Quelques fils Dupont femelle-femelle | pour brancher sans soudure |
 
+::: astuce
+**Pourquoi un Pi Zero 2 ?** salonpi ne fait que de petites choses : répondre au téléphone, allumer des LED, envoyer un signal infrarouge. Le Pi Zero 2 W suffit largement et coûte bien moins cher qu'un Pi 5. Tout le livret marche aussi avec un Pi 3, 4 ou 5 si tu en as un qui traîne.
+:::
+
 ### Pour le plan B HDMI-CEC (chapitre 4, optionnel)
 
 | Matériel | Pourquoi |
 |---|---|
-| Câble micro-HDMI vers HDMI | pour parler à la télé par le câble |
+| Câble mini-HDMI vers HDMI (micro-HDMI si tu as un Pi 4 ou 5) | pour parler à la télé par le câble |
 
 ### Pour le bandeau LED (chapitre 8, optionnel)
 

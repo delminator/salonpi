@@ -50,7 +50,7 @@ Dans Raspberry Pi Imager :
 4. Clique sur **Suivant**, puis sur **Modifier les réglages** :
    - nom d'hôte : **`salonpi`** ;
    - un nom d'utilisateur et un mot de passe (note-les) ;
-   - ton réseau Wi-Fi (ou rien si le Pi sera branché en câble réseau, c'est encore mieux) ;
+   - ton réseau Wi-Fi (le Pi Zero 2 n'a que le Wi-Fi **2,4 GHz** : si ta box sépare les deux réseaux, choisis celui en 2,4 GHz) ;
    - pays : FR, fuseau horaire : Europe/Paris, clavier : fr ;
    - onglet **Services** : active SSH, choisis **« Authentification par clé publique »** et colle ta clé publique.
 5. Écris la carte, mets-la dans le Pi, branche le Pi. Attends deux minutes.

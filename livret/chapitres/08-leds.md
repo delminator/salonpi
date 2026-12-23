@@ -24,7 +24,7 @@ Les trois règles d'or :
 3. **Le convertisseur 74AHCT125** transforme le signal 3,3 V du Pi en 5 V pour le bandeau. Sans lui, ça marche… parfois.
 
 ::: astuce
-Pourquoi la broche 19 (SPI) ? Le Pi 5 ne sait pas piloter ces LED de la même façon que le Pi 4. Avec **SPI**, la même méthode marche sur les deux.
+Pourquoi la broche 19 (SPI) ? Selon le modèle, les Pi ne pilotent pas ces LED de la même façon (le Pi 5 est différent des autres). Avec **SPI**, la même méthode marche sur tous : Zero 2, 3, 4 et 5.
 :::
 
 ## 8.2 Activer SPI et installer la bibliothèque
