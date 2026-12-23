@@ -47,6 +47,9 @@ input[type=color] { width: 3rem; height: 2.8rem; border: 0; background: none; pa
 canvas { width: 100%; height: 80px; display: block; border-radius: 10px; background: #0b0e11; }
 .pastille { color: var(--alerte); font-size: 1.3rem; }
 .pastille.ok { color: var(--accent); }
+ul#copains { list-style: none; padding: 0; margin: 0; line-height: 1.8; }
+#bandeau { display: flex; height: 14px; border-radius: 4px; overflow: hidden; background: #000; margin-top: .6rem; }
+#bandeau span { flex: 1; }
 ul#notifs { list-style: none; padding: 0; margin: .8rem 0 0; }
 ul#notifs li { padding: .4rem .6rem; border-left: 4px solid; margin-bottom: .3rem; background: #151a20; border-radius: 6px; }
 #bulle {

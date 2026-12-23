@@ -85,6 +85,20 @@ function afficher() {
 
   $("anti-veille").checked = etat.tele.anti_veille;
   $("notifs").replaceChildren(...etat.notifications.map(ajouterNotif));
+  afficherCopains(etat.copains);
+}
+
+// Un copain par ligne : « 🟢 Steam — joue à … » ou « ⚫ hors ligne »
+function afficherCopains(copains) {
+  $("carte-copains").hidden = !copains || copains.length === 0;
+  if (!copains) return;
+  $("copains").replaceChildren(...copains.map((c) => {
+    const li = document.createElement("li");
+    const services = ["steam", "discord"].filter((s) => c[s] && c[s].en_ligne).map((s) =>
+      (s === "steam" ? "Steam" : "Discord") + (c[s].jeu ? ` (joue à ${c[s].jeu})` : ""));
+    li.textContent = `${services.length ? "🟢" : "⚫"} ${c.nom} — ${services.join(", ") || "hors ligne"}`;
+    return li;
+  }));
 }
 
 function ajouterNotif(n) {
@@ -139,12 +153,26 @@ function brancherDirect() {
     vu.g = d.g; vu.d = d.d;
     $("vu-info").textContent = "";
   });
+  flux.addEventListener("copains", (e) => afficherCopains(JSON.parse(e.data)));
   flux.addEventListener("notification", (e) => {
     const n = JSON.parse(e.data);
     bulle("🔔 " + n.texte);
     $("notifs").prepend(ajouterNotif(n));
   });
 }
+
+// ---------- l'aperçu du bandeau (10 images/s, seulement quand il est ouvert) ----------
+setInterval(async () => {
+  if (!$("apercu").open || document.hidden || !jeton) return;
+  try {
+    const { image } = await api("leds");
+    const b = $("bandeau");
+    if (b.children.length !== image.length) {
+      b.replaceChildren(...image.map(() => document.createElement("span")));
+    }
+    image.forEach((c, i) => { b.children[i].style.background = c; });
+  } catch { /* le Pi est injoignable : on réessaie juste après */ }
+}, 100);
 
 // ---------- les boutons ----------
 $("ampli-power").onclick = () => action("ampli/alimentation", { allumer: "basculer" });

@@ -66,6 +66,10 @@ def afficher_etat(e):
     for p in e["prises"]:
         print(f"{p['nom']:<12} {'🟢 on' if p['allumee'] else '⚫ off'}   (salon prise {p['id']} …)")
     print(f"{'Télé':<12} anti-veille {'activé' if e['tele']['anti_veille'] else 'désactivé'}")
+    for c in e.get("copains", []):
+        en_ligne = [f"{s.capitalize()}" + (f" (joue à {c[s]['jeu']})" if c[s]["jeu"] else "")
+                    for s in ("steam", "discord") if c.get(s, {}).get("en_ligne")]
+        print(f"{c['nom']:<12} {'🟢 ' + ', '.join(en_ligne) if en_ligne else '⚫ hors ligne'}")
     if e["simulation"]:
         print("\n(le Pi tourne en mode simulation)")
 

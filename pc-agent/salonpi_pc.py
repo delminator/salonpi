@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """salonpi-pc — l'agent qui tourne sur le PC Fedora.
 
-Deux rôles :
+Trois rôles :
   1. Régler le volume du PC à distance (le Pi, le téléphone ou GNOME lui demandent).
      Il utilise  wpctl  (PipeWire), déjà installé sur Fedora.
   2. Mesurer le son qui sort du PC et envoyer les niveaux au Pi ~30 fois par
      seconde (VU-mètre). Il "écoute" la sortie son avec  parec  (paquet
      pulseaudio-utils, présent par défaut sur Fedora Workstation).
+  3. Surveiller les téléchargements Steam et envoyer leur progression au Pi :
+     le bandeau LED devient une barre de chargement.
 
 Lancer :
     python3 salonpi_pc.py --pi salonpi.local --jeton MON-JETON
@@ -23,10 +25,72 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.request
+from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 SORTIE = "@DEFAULT_AUDIO_SINK@"     # la sortie son par défaut (celle reliée à l'ampli)
+
+
+# ------------------------------------------------- téléchargements Steam ----
+# Steam garde, pour chaque jeu, un petit fichier texte « appmanifest_XXX.acf »
+# dans le dossier steamapps. Pendant une mise à jour, on y lit combien d'octets
+# sont à télécharger et combien le sont déjà.
+
+DOSSIERS_STEAM = [Path.home() / ".local/share/Steam",
+                  Path.home() / ".steam/steam",
+                  Path.home() / ".var/app/com.valvesoftware.Steam/.local/share/Steam"]  # Flatpak
+MISE_A_JOUR_EN_COURS = 1024      # un « drapeau » dans StateFlags
+
+
+def bibliotheques_steam():
+    """Tous les dossiers steamapps (Steam peut avoir plusieurs disques)."""
+    trouves = set()
+    for racine in DOSSIERS_STEAM:
+        vdf = racine / "steamapps/libraryfolders.vdf"
+        if vdf.exists():
+            trouves.add((racine / "steamapps").resolve())
+            for chemin in re.findall(r'"path"\s+"([^"]+)"', vdf.read_text(errors="replace")):
+                trouves.add((Path(chemin) / "steamapps").resolve())
+    return [d for d in trouves if d.is_dir()]
+
+
+def telechargement_steam():
+    """Renvoie (nom du jeu, progression 0–1) du téléchargement en cours, ou None."""
+    meilleur = None
+    for dossier in bibliotheques_steam():
+        for fichier in dossier.glob("appmanifest_*.acf"):
+            try:
+                texte = fichier.read_text(errors="replace")
+            except OSError:
+                continue
+            champs = dict(re.findall(r'"(name|StateFlags|BytesToDownload|BytesDownloaded)"\s+"([^"]*)"', texte))
+            try:
+                drapeaux = int(champs.get("StateFlags", 0))
+                total = int(champs.get("BytesToDownload", 0))
+                fait = int(champs.get("BytesDownloaded", 0))
+            except ValueError:
+                continue
+            if drapeaux & MISE_A_JOUR_EN_COURS and total > 0 and fait < total:
+                if meilleur is None or total > meilleur[2]:     # le plus gros d'abord
+                    meilleur = (champs.get("name", "?"), fait / total, total)
+    return meilleur[:2] if meilleur else None
+
+
+def suivre_steam(quand_change):
+    """Regarde toutes les 3 secondes ; appelle quand_change(nom, progression)
+    pendant un téléchargement, puis quand_change(None, None) à la fin."""
+    en_cours = False
+    while True:
+        dl = telechargement_steam()
+        if dl:
+            quand_change(*dl)
+            en_cours = True
+        elif en_cours:
+            quand_change(None, None)
+            en_cours = False
+        time.sleep(3)
 
 
 # ---------------------------------------------------------------- volume ----
@@ -144,8 +208,22 @@ def main():
     p.add_argument("--jeton", help="le même jeton que dans config.toml du Pi")
     p.add_argument("--port", type=int, default=8790, help="port de l'agent (défaut 8790)")
     p.add_argument("--port-vu", type=int, default=8791, help="port UDP du Pi (défaut 8791)")
+    p.add_argument("--port-pi", type=int, default=8780, help="port web du Pi (défaut 8780)")
     p.add_argument("--test-vu", action="store_true", help="affiche le VU-mètre dans le terminal")
+    p.add_argument("--test-steam", action="store_true",
+                   help="affiche la progression des téléchargements Steam dans le terminal")
     args = p.parse_args()
+
+    if args.test_steam:
+        print("Dossiers Steam trouvés :", *bibliotheques_steam(), sep="\n  ")
+        print("Lance une mise à jour dans Steam… (Ctrl+C pour quitter)")
+        try:
+            suivre_steam(lambda nom, prog: print(
+                f"\r{nom} : {'█' * int(prog * 30):<30} {prog:.0%}   " if nom else "\rterminé !" + " " * 40,
+                end="", flush=True))
+        except KeyboardInterrupt:
+            print()
+        return
 
     if args.test_vu:
         def barre(g, d):
@@ -173,6 +251,20 @@ def main():
             pass
 
     threading.Thread(target=mesurer_vu, args=(envoyer,), daemon=True).start()
+
+    # Les téléchargements Steam → barre de chargement sur le bandeau du Pi.
+    def progression_steam(nom, progression):
+        corps = json.dumps({"progression": progression if nom else False,
+                            "couleur": "#1b9cff"}).encode()
+        req = urllib.request.Request(f"http://{args.pi}:{args.port_pi}/api/leds", data=corps,
+                                     headers={"Content-Type": "application/json",
+                                              "X-Jeton": args.jeton})
+        try:
+            urllib.request.urlopen(req, timeout=3).close()
+        except OSError:
+            pass
+
+    threading.Thread(target=suivre_steam, args=(progression_steam,), daemon=True).start()
     serveur = ThreadingHTTPServer(("0.0.0.0", args.port), creer_gestionnaire(args.jeton))
     print(f"salonpi-pc {VERSION} : volume sur le port {args.port}, VU-mètre → {args.pi}:{args.port_vu}")
     try:

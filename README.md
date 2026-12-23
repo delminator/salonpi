@@ -4,6 +4,8 @@ Turn a **Raspberry Pi** into a universal living-room remote, controlled from you
 
 - 🔌 switch the amplifier and smart plugs (Shelly, local API) on and off
 - 🔊 PC volume (PipeWire), or amplifier volume if it has an IR remote
+- 🎮 friends online: Steam (Web API) and Discord (via Lanyard) → notification + LED animation
+- ⏳ LED loading bar: Steam download progress from the PC, or anything via `POST /api/leds`
 - 📺 keep the TV awake by replaying a harmless remote key (infrared; HDMI-CEC as a fallback)
 - 📊 a live **VU meter**, measured on the PC and shown on the phone and on an LED strip (WS2812B)
 - 🔔 notifications shared between phone, GNOME and the LED strip

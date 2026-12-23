@@ -1,6 +1,6 @@
-# Chapitre 8 — Le bandeau LED : VU-mètre et notifications en couleur
+# Chapitre 8 — Le bandeau LED : VU-mètre, barre de chargement et copains en ligne
 
-**Objectif :** un bandeau lumineux derrière la télé qui danse sur la musique et flashe à chaque notification.
+**Objectif :** un bandeau lumineux derrière la télé qui danse sur la musique, se remplit comme une barre de chargement pendant les téléchargements Steam, et s'anime quand un copain se connecte pour jouer.
 
 ## 8.1 Le branchement
 
@@ -72,4 +72,104 @@ Lance de la musique sur le PC : le bandeau s'allume du centre vers les bords, ve
 - **Le Pi redémarre quand les LED s'allument** : le bandeau tire son courant du Pi. Revois la règle d'or n° 1.
 :::
 
-**✅ Résultat du chapitre :** le salon s'illumine en rythme.
+## 8.4 Sans bandeau ? L'aperçu sur le téléphone
+
+Dans l'appli du téléphone, ouvre **« Aperçu du bandeau LED »** : tu vois en direct ce que le Pi affiche (ou afficherait). Pratique pour tester les effets avant d'avoir soudé quoi que ce soit, même en mode simulation.
+
+## 8.5 La barre de chargement
+
+Le bandeau se remplit de gauche à droite, avec un reflet qui le parcourt :
+
+- **au démarrage du Pi**, pendant 2 secondes : le signe que salonpi est prêt ;
+- **pendant un téléchargement Steam sur le PC** : l'agent du PC (chapitre 7) lit la progression dans les fichiers de Steam et l'envoie au Pi toutes les 3 secondes.
+
+Pour vérifier que l'agent trouve bien Steam :
+
+::: commande
+**Sur le PC :**
+```
+python3 ~/salonpi/pc-agent/salonpi_pc.py --test-steam
+```
+:::
+
+Lance la mise à jour d'un jeu dans Steam.
+
+::: attendu
+Une barre progresse dans le terminal, avec le nom du jeu et le pourcentage. Steam n'écrit pas la progression à chaque seconde : la barre avance par à-coups, c'est normal.
+:::
+
+Tu peux aussi piloter la barre toi-même, pour n'importe quoi d'autre (une sauvegarde, un rendu vidéo…) :
+
+::: commande
+```
+curl -H "X-Jeton: TON-JETON" -d '{"progression": 0.5}' http://salonpi.local:8780/api/leds
+```
+:::
+
+`0.5` = à moitié remplie. `null` = « ça charge » sans pourcentage (un point lumineux fait des allers-retours). `false` = on arrête. Sans nouvelles pendant 30 secondes, la barre s'éteint toute seule.
+
+## 8.6 Les copains en ligne (Steam et Discord)
+
+Quand un copain se connecte, ou lance un jeu, salonpi :
+
+1. envoie une **notification** au téléphone et à GNOME (« Copain joue à … — on y va ? ») ;
+2. fait partir **deux comètes** des bords du bandeau, qui se croisent au centre, dans la couleur du service (bleu Steam, violet Discord) ;
+3. laisse un **petit témoin** qui respire au bout du bandeau tant que le copain est en ligne.
+
+### Steam
+
+1. **Une clé d'API** (gratuite) : connecte-toi sur `https://steamcommunity.com/dev/apikey`, mets `salonpi` comme nom de domaine, et copie la clé. **Garde-la secrète** : c'est comme un mot de passe. (Steam refuse la clé aux comptes « limités », ceux qui n'ont jamais rien acheté.)
+2. **Le SteamID du copain** : 17 chiffres qui commencent par `7656119`. Demande-lui son lien de profil Steam, et colle-le sur un site comme steamid.io pour obtenir le « steamID64 ».
+3. Le copain doit avoir un **profil public**, avec les « détails des jeux » publics, sinon Steam ne dit pas à quoi il joue.
+
+### Discord
+
+Discord ne donne pas cette information aux petits programmes comme le nôtre. On passe par **Lanyard**, un service gratuit et libre : le copain rejoint simplement le serveur Discord de Lanyard (le lien est sur `https://github.com/Phineas/lanyard`), et son statut devient lisible.
+
+1. **L'identifiant Discord du copain** : dans Discord, **Paramètres → Avancés → Mode développeur**, puis clic droit sur son nom → **Copier l'identifiant**.
+2. Vérifie que Lanyard le voit :
+
+::: commande
+```
+curl https://api.lanyard.rest/v1/users/SON-IDENTIFIANT
+```
+:::
+
+::: attendu
+Une réponse qui contient `"success":true` et `"discord_status":"online"` (ou `idle`, `dnd`, `offline`).
+:::
+
+::: astuce
+Lanyard rend le statut Discord du copain **lisible par tout le monde** qui connaît son identifiant. Demande-lui son accord : c'est lui qui choisit en rejoignant (ou en quittant) le serveur.
+:::
+
+### Le dire à salonpi
+
+Dans `config.toml` :
+
+```
+[presence]
+cle_steam = "TA-CLÉ-STEAM"
+intervalle_secondes = 60
+
+[[presence.copains]]
+nom = "Copain"
+steam_id = "76561190000000000"
+discord_id = "123456789012345678"
+```
+
+Copie le bloc `[[presence.copains]]` pour chaque copain. Puis `sudo systemctl restart salonpi`.
+
+Pas de copain sous la main pour tester ? Fais semblant :
+
+::: commande
+```
+curl -H "X-Jeton: TON-JETON" -d '{"nom": "Copain", "service": "steam", "jeu": "Un super jeu"}' http://salonpi.local:8780/api/copains/simuler
+```
+:::
+
+::: attendu
+Les comètes bleues traversent le bandeau, et la notification arrive sur le téléphone et dans GNOME.
+:::
+
+**✅ Résultat du chapitre :** le salon s'illumine en rythme, se remplit pendant les téléchargements, et te prévient quand les copains sont là.

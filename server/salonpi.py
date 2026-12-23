@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """salonpi — le petit serveur du Raspberry Pi.
 
-Il pilote l'ampli, les prises connectées, la télé (HDMI-CEC) et le bandeau LED,
+Il pilote l'ampli, les prises connectées, la télé (infrarouge ou HDMI-CEC), le
+bandeau LED, surveille si les copains sont en ligne (Steam, Discord),
 et sert la page web utilisée par le téléphone.
 
 Aucune dépendance à installer : uniquement la bibliothèque standard de Python.
@@ -13,6 +14,7 @@ Lancer pour de vrai (lit config.toml à côté du script) :
     python3 salonpi.py
 """
 import argparse
+import math
 import json
 import os
 import queue
@@ -27,7 +29,7 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 ICI = Path(__file__).resolve().parent
 DOSSIER_WEB = ICI.parent / "web"
 
@@ -153,16 +155,47 @@ class Tele:
                     log("anti-veille : échec", e)
 
 
+def hex_vers_rgb(couleur):
+    couleur = couleur.lstrip("#")
+    return tuple(int(couleur[i:i + 2], 16) for i in (0, 2, 4))
+
+
+def melanger(c1, c2, t):
+    """Mélange deux couleurs : t=0 → c1, t=1 → c2."""
+    return tuple(int(a + (b - a) * t) for a, b in zip(c1, c2))
+
+
+def attenuer(c, t):
+    return tuple(int(v * t) for v in c)
+
+
 class Leds:
-    """Le bandeau LED. En simulation, on se contente de retenir l'état."""
+    """Le bandeau LED.
+
+    Une boucle dessine ~30 images par seconde. À chaque image, on choisit
+    QUOI afficher, par ordre de priorité :
+      1. un flash de notification ;
+      2. l'animation « un copain arrive » (Steam / Discord) ;
+      3. le VU-mètre, si de la musique joue sur le PC ;
+      4. la barre de chargement (un téléchargement Steam sur le PC, par exemple) ;
+      5. sinon : bandeau éteint, sauf de petits témoins pour les copains en ligne.
+    En simulation, rien n'est allumé mais tout est calculé (pratique pour tester).
+    """
+
+    FPS = 30
 
     def __init__(self, conf):
         self.mode = conf.get("mode", "simulation")
         self.nombre = int(conf.get("nombre", 60))
         self.luminosite = float(conf.get("luminosite", 0.3))
         self.bandeau = None
-        self.flash_jusqua = 0.0
-        self.flash_couleur = (0, 0, 0)
+        self.flash = None            # (couleur, début, durée)
+        self.arrivee = None          # (couleur, début)
+        self.vu = (0.0, 0.0)
+        self.vu_recu = 0.0
+        self.progression = None      # None, ou (valeur 0–1 ou None si inconnue, couleur, reçue à)
+        self.temoins = []            # couleurs des copains en ligne
+        self.image = [(0, 0, 0)] * self.nombre
         if self.mode == "spi":
             try:
                 import board          # bibliothèques Adafruit, voir chapitre 8
@@ -173,27 +206,191 @@ class Leds:
             except Exception as e:      # noqa: BLE001 — on veut continuer quoi qu'il arrive
                 log("LED : impossible d'ouvrir le bandeau, passage en simulation :", e)
                 self.mode = "simulation"
+        # Au démarrage : une barre de chargement qui se remplit en 2 secondes.
+        self.demarrage = time.time()
 
+    # --- ce que le reste du programme appelle --------------------------------
     def notifier(self, couleur, secondes=2.0):
-        self.flash_couleur = couleur
-        self.flash_jusqua = time.time() + secondes
+        self.flash = (couleur, time.time(), secondes)
+
+    def copain_arrive(self, couleur):
+        self.arrivee = (couleur, time.time())
 
     def afficher_vu(self, gauche, droite):
-        """Le VU-mètre : la moitié gauche du bandeau pour le canal gauche,
-        la moitié droite pour le canal droit, en partant du centre."""
-        if self.bandeau is None:
-            return
+        self.vu, self.vu_recu = (gauche, droite), time.time()
+
+    def regler_progression(self, valeur, couleur=(0, 120, 255)):
+        """valeur entre 0 et 1, None = « ça charge » sans savoir combien, ou
+        progression = False pour arrêter."""
+        if valeur is False:
+            self.progression = None
+        else:
+            self.progression = (valeur, couleur, time.time())
+
+    # --- les effets -------------------------------------------------------------
+    def _barre(self, valeur, couleur, t):
+        """La barre de chargement : elle se remplit de gauche à droite, avec un
+        reflet brillant qui la parcourt. Si valeur est None (on ne sait pas
+        combien il reste), un petit segment fait des allers-retours."""
+        n = self.nombre
+        fond = attenuer(couleur, 0.06)
+        if valeur is None:
+            centre = (n - 1) * (0.5 - 0.5 * math.cos(t * 2.0))
+            return [melanger(fond, couleur, max(0.0, 1 - abs(i - centre) / 4)) for i in range(n)]
+        plein = valeur * n
+        reflet = (t * n * 0.6) % max(plein, 1)
+        image = []
+        for i in range(n):
+            if i + 1 <= plein:
+                brillance = max(0.0, 1 - abs(i - reflet) / 3)
+                image.append(melanger(couleur, (255, 255, 255), 0.5 * brillance))
+            elif i < plein:                     # la LED du bout, à moitié remplie
+                image.append(melanger(fond, couleur, plein - i))
+            else:
+                image.append(fond)
+        return image
+
+    def _vu(self):
         n = self.nombre
         moitie = n // 2
-        if time.time() < self.flash_jusqua:
-            self.bandeau.fill(self.flash_couleur)
-        else:
-            for i in range(moitie):
-                fraction = i / max(moitie - 1, 1)          # 0 au centre, 1 au bord
-                couleur = (int(255 * fraction), int(255 * (1 - fraction)), 0)  # vert → rouge
-                self.bandeau[moitie - 1 - i] = couleur if fraction <= gauche else (0, 0, 0)
-                self.bandeau[moitie + i] = couleur if fraction <= droite else (0, 0, 0)
-        self.bandeau.show()
+        gauche, droite = self.vu
+        image = [(0, 0, 0)] * n
+        for i in range(moitie):
+            fraction = i / max(moitie - 1, 1)          # 0 au centre, 1 au bord
+            couleur = (int(255 * fraction), int(255 * (1 - fraction)), 0)  # vert → rouge
+            if fraction <= gauche:
+                image[moitie - 1 - i] = couleur
+            if fraction <= droite:
+                image[moitie + i] = couleur
+        return image
+
+    def _arrivee(self, couleur, age):
+        """Deux comètes partent des bords, se croisent au centre, puis tout
+        le bandeau « respire » une fois dans la couleur du copain."""
+        n = self.nombre
+        if age < 1.5:
+            tete = age / 1.5 * (n - 1)
+            image = []
+            for i in range(n):
+                d = min(abs(i - tete), abs((n - 1 - i) - tete))
+                image.append(attenuer(couleur, max(0.0, 1 - d / 6)) if i <= tete or n - 1 - i <= tete
+                             else (0, 0, 0))
+            return image
+        respiration = math.sin((age - 1.5) / 1.5 * 3.1416)
+        return [attenuer(couleur, max(0.0, respiration))] * n
+
+    def calculer_image(self, maintenant):
+        n = self.nombre
+        if self.flash and maintenant - self.flash[1] < self.flash[2]:
+            couleur, debut, duree = self.flash
+            return [attenuer(couleur, 1 - (maintenant - debut) / duree)] * n
+        if self.arrivee and maintenant - self.arrivee[1] < 3.0:
+            return self._arrivee(self.arrivee[0], maintenant - self.arrivee[1])
+        if maintenant - self.vu_recu < 0.5:
+            return self._vu()
+        if maintenant - self.demarrage < 2.5:
+            return self._barre(min(1.0, (maintenant - self.demarrage) / 2), (0, 120, 255), maintenant)
+        if self.progression and maintenant - self.progression[2] < 30:   # oubliée après 30 s sans nouvelles
+            return self._barre(self.progression[0], self.progression[1], maintenant)
+        image = [(0, 0, 0)] * n
+        respiration = 0.55 + 0.45 * math.sin(maintenant * 1.5)
+        for k, couleur in enumerate(self.temoins[:n]):       # témoins au bout du bandeau
+            image[n - 1 - k] = attenuer(couleur, respiration)
+        return image
+
+    def boucle(self):
+        while True:
+            self.image = self.calculer_image(time.time())
+            if self.bandeau is not None:
+                for i, couleur in enumerate(self.image):
+                    self.bandeau[i] = couleur
+                self.bandeau.show()
+            time.sleep(1 / self.FPS)
+
+
+class Presence:
+    """Surveille si des copains sont en ligne sur Steam ou Discord.
+
+    - Steam : API officielle (GetPlayerSummaries), avec une clé gratuite
+      (chapitre 8). Le profil du copain doit être public.
+    - Discord : Discord ne donne pas cette information facilement. On passe
+      par Lanyard (api.lanyard.rest), un service gratuit : le copain doit
+      simplement rejoindre son serveur Discord (chapitre 8).
+    """
+
+    NOMS = {"steam": "Steam", "discord": "Discord"}
+
+    def __init__(self, conf, salon):
+        self.salon = salon
+        self.cle_steam = conf.get("cle_steam", "")
+        self.intervalle = max(30, int(conf.get("intervalle_secondes", 60)))
+        self.couleurs = {"steam": hex_vers_rgb(conf.get("couleur_steam", "#1b9cff")),
+                         "discord": hex_vers_rgb(conf.get("couleur_discord", "#5865f2"))}
+        self.copains = conf.get("copains", [])
+        # etats[nom][service] = {"en_ligne": bool, "jeu": str ou None}
+        self.etats = {c["nom"]: {} for c in self.copains}
+        self.erreurs_vues = set()
+
+    def _json(self, url):
+        req = urllib.request.Request(url, headers={"User-Agent": f"salonpi/{VERSION}"})
+        with urllib.request.urlopen(req, timeout=10) as reponse:
+            return json.load(reponse)
+
+    def _steam(self):
+        ids = {c["steam_id"]: c["nom"] for c in self.copains if c.get("steam_id")}
+        if not ids or not self.cle_steam:
+            return
+        d = self._json("https://api.steampowered.com/ISteamUser/GetPlayerSummaries/v2/"
+                       f"?key={self.cle_steam}&steamids={','.join(ids)}")
+        for joueur in d.get("response", {}).get("players", []):
+            nom = ids.get(joueur.get("steamid"))
+            if nom:   # personastate : 0 = hors ligne, 1 = en ligne, 2 = occupé, 3 = absent…
+                self.mettre_a_jour(nom, "steam", joueur.get("personastate", 0) != 0,
+                                   joueur.get("gameextrainfo"))
+
+    def _discord(self, copain):
+        d = self._json(f"https://api.lanyard.rest/v1/users/{copain['discord_id']}")["data"]
+        jeux = [a["name"] for a in d.get("activities", []) if a.get("type") == 0]  # 0 = « Joue à »
+        self.mettre_a_jour(copain["nom"], "discord", d.get("discord_status") != "offline",
+                           jeux[0] if jeux else None)
+
+    def mettre_a_jour(self, nom, service, en_ligne, jeu=None):
+        avant = self.etats.setdefault(nom, {}).get(service)
+        jeu = jeu if en_ligne else None
+        self.etats[nom][service] = {"en_ligne": en_ligne, "jeu": jeu}
+        if avant is not None:   # au tout premier passage, on ne fait que noter l'état
+            couleur = self.couleurs[service]
+            if jeu and jeu != avant["jeu"]:
+                self.salon.notifier(f"{nom} joue à {jeu} ({self.NOMS[service]}) — on y va ?",
+                                    "#%02x%02x%02x" % couleur, "copains", flash=False)
+                self.salon.leds.copain_arrive(couleur)
+            elif en_ligne and not avant["en_ligne"]:
+                self.salon.notifier(f"{nom} est en ligne sur {self.NOMS[service]}",
+                                    "#%02x%02x%02x" % couleur, "copains", flash=False)
+                self.salon.leds.copain_arrive(couleur)
+        self.salon.leds.temoins = [self.couleurs[srv] for etats in self.etats.values()
+                                   for srv, e in etats.items() if e["en_ligne"]]
+        if avant != self.etats[nom][service]:
+            self.salon.diffuser("copains", self.etat())
+
+    def etat(self):
+        return [{"nom": nom, **{srv: e for srv, e in etats.items()}}
+                for nom, etats in self.etats.items()]
+
+    def boucle(self):
+        if self.salon.simulation:
+            log("copains : pas de surveillance en simulation (essaie /api/copains/simuler)")
+            return
+        while True:
+            for nom, appel in [("steam", self._steam)] + [
+                    ("discord", lambda c=c: self._discord(c)) for c in self.copains if c.get("discord_id")]:
+                try:
+                    appel()
+                except (OSError, ValueError, KeyError) as e:
+                    if (nom, type(e)) not in self.erreurs_vues:   # on ne le dit qu'une fois
+                        self.erreurs_vues.add((nom, type(e)))
+                        log(f"copains : {nom} injoignable :", e)
+            time.sleep(self.intervalle)
 
 
 # ============================================================================
@@ -220,6 +417,7 @@ class Salon:
         self.ir = Infrarouge(conf.get("ir", {}), simulation or not ir_utile)
         self.tele = Tele(conf.get("tele", {}), self.ir)
         self.leds = Leds(conf.get("leds", {}))
+        self.copains = Presence(conf.get("presence", {}), self)
         self.pc_url = conf.get("pc", {}).get("url", "").rstrip("/")
         self.vu = (0.0, 0.0)
         self.vu_recu = 0.0
@@ -277,12 +475,13 @@ class Salon:
         return self.pc("/volume", {"pas": pas})
 
     # --- notifications -----------------------------------------------------
-    def notifier(self, texte, couleur="#00aaff", source="?"):
-        rgb = tuple(int(couleur.lstrip("#")[i:i + 2], 16) for i in (0, 2, 4))
+    def notifier(self, texte, couleur="#00aaff", source="?", flash=True):
+        rgb = hex_vers_rgb(couleur)
         notif = {"texte": texte[:200], "couleur": couleur, "source": source,
                  "heure": time.strftime("%H:%M")}
         self.notifications = ([notif] + self.notifications)[:20]
-        self.leds.notifier(rgb)
+        if flash:   # les copains ont leur propre animation : pas de flash en plus
+            self.leds.notifier(rgb)
         self.diffuser("notification", notif)
         log("notification :", texte)
 
@@ -306,6 +505,8 @@ class Salon:
             "pc": pc,
             "vu_actif": time.time() - self.vu_recu < 2,
             "notifications": self.notifications[:5],
+            "copains": self.copains.etat(),
+            "leds": {"progression": self.leds.progression[0] if self.leds.progression else None},
         }
 
     # --- le VU-mètre : reçu du PC en UDP, ~30 fois par seconde ---------------
@@ -377,6 +578,8 @@ def creer_gestionnaire(salon):
                     return self.repondre(200, salon.etat())
                 if chemin == "/api/direct":
                     return self.flux_direct()
+                if chemin == "/api/leds":     # l'image actuelle du bandeau (aperçu web)
+                    return self.repondre(200, {"image": ["#%02x%02x%02x" % c for c in salon.leds.image]})
                 return self.repondre(404, {"erreur": "inconnu"})
             # fichiers statiques
             if chemin == "/":
@@ -446,6 +649,25 @@ def creer_gestionnaire(salon):
                         salon.tele.anti_veille = bool(d.get("actif"))
                     else:
                         raise ValueError("action télé inconnue")
+                elif chemin == "/api/leds":
+                    # {"progression": 0.42} → barre remplie à 42 %
+                    # {"progression": null} → « ça charge » sans pourcentage
+                    # {"progression": false} → on arrête
+                    valeur = d.get("progression", False)
+                    if valeur not in (None, False):
+                        valeur = max(0.0, min(1.0, float(valeur)))
+                    salon.leds.regler_progression(valeur, hex_vers_rgb(d.get("couleur", "#0078ff")))
+                elif chemin == "/api/copains/simuler":
+                    # Pour tester sans attendre un vrai copain :
+                    # {"nom": "Copain", "service": "steam", "en_ligne": true, "jeu": "Un jeu"}
+                    service = d.get("service", "steam")
+                    if service not in Presence.NOMS:
+                        raise ValueError("service : steam ou discord")
+                    nom = str(d.get("nom", "Copain"))[:40]
+                    if service not in salon.copains.etats.get(nom, {}):
+                        salon.copains.mettre_a_jour(nom, service, False)
+                    salon.copains.mettre_a_jour(nom, service, bool(d.get("en_ligne", True)),
+                                                d.get("jeu"))
                 elif chemin == "/api/pc/volume":
                     return self.repondre(200, salon.pc("/volume", d))
                 elif chemin == "/api/notification":
@@ -488,6 +710,8 @@ def main():
     port_vu = int(conf.get("serveur", {}).get("port_vu", 8791))
     threading.Thread(target=salon.ecouter_vu, args=(port_vu,), daemon=True).start()
     threading.Thread(target=salon.tele.boucle_anti_veille, daemon=True).start()
+    threading.Thread(target=salon.leds.boucle, daemon=True).start()
+    threading.Thread(target=salon.copains.boucle, daemon=True).start()
 
     serveur = ThreadingHTTPServer(("0.0.0.0", port), creer_gestionnaire(salon))
     serveur.daemon_threads = True

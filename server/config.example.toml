@@ -63,3 +63,19 @@ url = "http://mon-pc.local:8790"
 mode = "simulation"            # "simulation", "spi" ou "aucun"
 nombre = 60                    # nombre de LED du bandeau
 luminosite = 0.3               # 0.0 à 1.0 — reste bas : 60 LED à fond = beaucoup de courant
+
+# --- Les copains en ligne (Steam / Discord) — chapitre 8 -------------------------
+# Quand un copain se connecte ou lance un jeu : notification (téléphone, GNOME)
+# + animation sur le bandeau LED dans la couleur du service.
+[presence]
+# Clé gratuite : https://steamcommunity.com/dev/apikey (garde-la secrète !)
+cle_steam = ""
+intervalle_secondes = 60       # toutes les combien de secondes on regarde (30 minimum)
+couleur_steam = "#1b9cff"
+couleur_discord = "#5865f2"
+
+# Un bloc [[presence.copains]] par copain. Laisse vide ce que tu ne connais pas.
+[[presence.copains]]
+nom = "Copain"
+steam_id = ""                  # SteamID64 : 17 chiffres, commence par 7656119…
+discord_id = ""                # identifiant Discord (mode développeur → clic droit → Copier l'identifiant)
