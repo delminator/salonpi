@@ -1,5 +1,9 @@
 # salonpi 🎛️
 
+<p align="center"><img src="livret/kidcode-ado.svg" width="160" alt="kidcode ado"></p>
+
+*A **kidcode ado** project — real hardware, real code, a step-by-step booklet in French.* The booklet PDF is attached to each [release](https://github.com/delminator/salonpi/releases).
+
 Turn a **Raspberry Pi** into a universal living-room remote, controlled from your **phone**, your **GNOME desktop** and the **terminal**, with no cloud and no account.
 
 - 🔌 switch the amplifier and smart plugs (Shelly, local API) on and off

@@ -1,10 +1,10 @@
 @page { size: A4; margin: 18mm 16mm 20mm;
-  @bottom-center { content: "salonpi — " counter(page); font-size: 8.5pt; color: #8a97a3; } }
+  @bottom-center { content: "kidcode ado · salonpi — " counter(page); font-size: 8.5pt; color: #8a97a3; } }
 @page :first { @bottom-center { content: none; } }
 body { font-family: "Inter", "Cantarell", "DejaVu Sans", sans-serif; font-size: 10.5pt; line-height: 1.5; color: #1d232a; }
-h1 { font-size: 21pt; color: #0e7a4f; border-bottom: 3px solid #19c37d; padding-bottom: 4pt; page-break-before: always; margin-top: 0; }
+h1 { font-size: 21pt; color: #4338ca; border-bottom: 3px solid #3b82f6; padding-bottom: 4pt; page-break-before: always; margin-top: 0; }
 .couverture + h1, body > h1:first-of-type { page-break-before: avoid; }
-h2 { font-size: 13.5pt; color: #0e7a4f; margin-top: 18pt; }
+h2 { font-size: 13.5pt; color: #4338ca; margin-top: 18pt; }
 h3 { font-size: 11.5pt; }
 code { font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace; font-size: 9pt; background: #eef3f1; padding: 1pt 3pt; border-radius: 3pt; }
 pre { background: #101418; color: #e8eef2; padding: 8pt 10pt; border-radius: 6pt; white-space: pre-wrap; page-break-inside: avoid; }
@@ -21,11 +21,20 @@ div.commande::before { content: "⌨️  À taper"; font-weight: 700; color: #1a
 div.attendu::before  { content: "✅  Résultat attendu"; font-weight: 700; color: #0e7a4f; display: block; }
 div.probleme::before { content: "🛠️  Si ça ne marche pas"; font-weight: 700; color: #c64600; display: block; }
 div.astuce::before   { content: "💡  Astuce"; font-weight: 700; color: #813d9c; display: block; }
-.couverture { height: 245mm; display: flex; flex-direction: column; justify-content: center; text-align: center; }
-.couverture .titre { font-size: 40pt; font-weight: 800; color: #0e7a4f; }
-.couverture .sous-titre { font-size: 15pt; color: #4a5560; margin-top: 8pt; }
-.couverture img { width: 55mm; margin: 0 auto 14mm; }
-nav#TOC { page-break-after: always; }
+@page couverture { margin: 0; background: linear-gradient(135deg, #6d5cff 0%, #3b82f6 55%, #06b6d4 100%);
+  @bottom-center { content: none; } }
+.couverture { page: couverture; height: 297mm; display: flex; flex-direction: column; justify-content: center;
+  align-items: center; text-align: center; color: #fff; page-break-after: always; }
+.couverture .collection { font-size: 20pt; font-weight: 800; letter-spacing: 1pt; margin-bottom: 10mm; }
+.couverture .collection span { background: #ff3d81; border-radius: 8pt; padding: 1pt 8pt; }
+.couverture img { width: 85mm; margin: 0 auto 8mm; }
+.couverture .titre { font-size: 54pt; font-weight: 800; line-height: 1; }
+.couverture .sous-titre { font-size: 17pt; margin-top: 6pt; opacity: .95; }
+.couverture .tags { font-size: 11.5pt; margin-top: 10mm; background: rgba(15, 22, 34, .35); border-radius: 20pt; padding: 5pt 14pt; }
+.couverture .pied { font-size: 9.5pt; margin-top: 22mm; opacity: .85; }
+h1.ingredients { page-break-before: avoid; }
+#la-liste-des-ingredients ~ table td:first-child, .ingredients ~ table td:first-child { width: 6mm; text-align: center; font-size: 13pt; }
+nav#TOC { page-break-before: always; page-break-after: always; }
 nav#TOC ul { list-style: none; padding-left: 0; }
 nav#TOC ul ul { padding-left: 14pt; font-size: 9.5pt; }
 nav#TOC a { color: #1d232a; text-decoration: none; }
