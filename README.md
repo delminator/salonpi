@@ -50,4 +50,4 @@ python3 server/salonpi.py --simulation
 
 ## License
 
-GPLv3. Written with the help of Claude (Anthropic).
+GPLv3.
